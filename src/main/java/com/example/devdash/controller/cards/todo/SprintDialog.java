@@ -28,6 +28,7 @@ public class SprintDialog {
     public static boolean show(int userId, SprintModel sprintModel) {
         Dialog<ButtonType> dialog = new Dialog<>();
         dialog.setTitle("New sprint");
+        dialog.setHeaderText(dialog.getTitle());
         ButtonType create = new ButtonType("Create", ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().addAll(create, ButtonType.CANCEL);
 

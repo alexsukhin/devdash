@@ -35,7 +35,7 @@ public class ToDoCardController implements DashboardCard, TaskNodeFactory.Action
     private static final KeyCombination NEW_TASK = new KeyCodeCombination(KeyCode.N, KeyCombination.SHORTCUT_DOWN);
 
     /** One column of the board: its root, its heading and the list inside it. */
-    private record Column(VBox root, Label heading, VBox list) {
+    private record Column(VBox root, Label heading, ScrollPane scroll, VBox list) {
     }
 
     @FXML private VBox rootNode;
@@ -112,7 +112,7 @@ public class ToDoCardController implements DashboardCard, TaskNodeFactory.Action
             event.setDropCompleted(isTask);
             event.consume();
         });
-        return new Column(root, heading, list);
+        return new Column(root, heading, scroll, list);
     }
 
     private List<Sprint> loadSprints() {
@@ -172,7 +172,41 @@ public class ToDoCardController implements DashboardCard, TaskNodeFactory.Action
     }
 
     private void show(Task task, TaskStatus status) {
-        columns.get(status).list().getChildren().add(taskNodeFactory.createTaskNode(task));
+        Column column = columns.get(status);
+        Node node = taskNodeFactory.createTaskNode(task);
+        node.focusedProperty().addListener((obs, old, focused) -> {
+            if (focused) scrollTo(column, node);
+        });
+        column.list().getChildren().add(node);
+    }
+
+    private static void scrollTo(Column column, Node node) {
+        double visible = column.scroll().getViewportBounds().getHeight();
+        double hidden = column.list().getHeight() - visible;
+        if (hidden <= 0) return;
+        double top = column.scroll().getVvalue() * hidden;
+        double wanted = Math.min(node.getBoundsInParent().getMinY(), Math.max(top, node.getBoundsInParent().getMaxY() - visible));
+        column.scroll().setVvalue(wanted / hidden);
+    }
+
+    @Override
+    public void step(Node row, int byColumns, int byRows) {
+        List<Column> shown = columns.values().stream().filter(column -> column.root().getParent() == board).toList();
+        for (int i = 0; i < shown.size(); i++) {
+            int position = shown.get(i).list().getChildren().indexOf(row);
+            if (position < 0) continue;
+            // Going sideways skips columns without tasks
+            for (int next = i + byColumns; next >= 0 && next < shown.size(); next += byColumns) {
+                List<Node> tasks = shown.get(next).list().getChildren().filtered(node -> node.getUserData() != null);
+                if (!tasks.isEmpty()) {
+                    int target = Math.max(0, Math.min(position + byRows, tasks.size() - 1));
+                    tasks.get(target).requestFocus();
+                    return;
+                }
+                if (byColumns == 0) return;
+            }
+            return;
+        }
     }
 
     @FXML
@@ -183,12 +217,17 @@ public class ToDoCardController implements DashboardCard, TaskNodeFactory.Action
     @Override
     public void edit(Task task) {
         if (TaskDialog.show(task, selectedSprintId(), taskModel)) reload();
-        focus(task);
+        focus(task.getId());
     }
 
     @Override
     public void delete(Task task) {
-        if (taskModel.deleteTask(task.getId())) reload();
+        Node row = find(task.getId());
+        if (row != null) step(row, 0, 1); // so the focus is not lost with the task
+        Object next = row == null || rootNode.getScene().getFocusOwner() == null ? null : rootNode.getScene().getFocusOwner().getUserData();
+        if (!taskModel.deleteTask(task.getId())) return;
+        reload();
+        if (next instanceof Integer id) focus(id);
     }
 
     @Override
@@ -197,15 +236,18 @@ public class ToDoCardController implements DashboardCard, TaskNodeFactory.Action
         if (selectedSprintId() == 0 || target < 0 || target >= TaskStatus.values().length) return;
         taskModel.moveTask(task.getId(), TaskStatus.values()[target], selectedSprintId());
         reload();
-        focus(task);
+        focus(task.getId());
     }
 
-    private void focus(Task task) {
-        for (Column column : columns.values()) {
-            for (Node node : column.list().getChildren()) {
-                if (Integer.valueOf(task.getId()).equals(node.getUserData())) node.requestFocus();
-            }
-        }
+    private void focus(int taskId) {
+        rootNode.getScene().getRoot().layout(); // new rows need a place before one can be scrolled to
+        Node node = find(taskId);
+        if (node != null) node.requestFocus();
+    }
+
+    private Node find(int taskId) {
+        return columns.values().stream().flatMap(column -> column.list().getChildren().stream())
+                .filter(node -> Integer.valueOf(taskId).equals(node.getUserData())).findFirst().orElse(null);
     }
 
     @FXML

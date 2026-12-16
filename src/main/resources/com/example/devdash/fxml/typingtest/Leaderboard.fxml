@@ -6,18 +6,10 @@
 
 <VBox styleClass="pane" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.devdash.controller.cards.typingtest.LeaderboardController">
     <TestOptions fx:id="options"/>
-    <StackPane alignment="TOP_LEFT" minHeight="0" VBox.vgrow="ALWAYS">
-        <Label fx:id="empty" styleClass="dim" text="Nobody has finished this test yet." wrapText="true"/>
-        <ScrollPane fitToWidth="true" hbarPolicy="NEVER" pickOnBounds="false">
-            <GridPane fx:id="table" styleClass="leaderboard">
-                <columnConstraints>
-                    <ColumnConstraints minWidth="20"/>
-                    <ColumnConstraints hgrow="ALWAYS"/>
-                    <ColumnConstraints minWidth="50"/>
-                    <ColumnConstraints minWidth="90"/>
-                    <ColumnConstraints minWidth="90"/>
-                </columnConstraints>
-            </GridPane>
+    <StackPane minHeight="0" VBox.vgrow="ALWAYS">
+        <Label fx:id="empty" styleClass="dim" text="Nobody has finished this test yet."/>
+        <ScrollPane fx:id="scroll" fitToWidth="true" hbarPolicy="NEVER">
+            <VBox fx:id="table"/>
         </ScrollPane>
     </StackPane>
 </VBox>

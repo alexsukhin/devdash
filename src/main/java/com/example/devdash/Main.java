@@ -1,17 +1,25 @@
 package com.example.devdash;
 
 import com.example.devdash.controller.DashboardController;
+import com.example.devdash.helper.data.DatabaseException;
 import com.example.devdash.helper.data.SqliteConnection;
 import com.example.devdash.helper.ui.FXMLUtils;
 import com.example.devdash.helper.ui.Theme;
+import com.example.devdash.model.auth.PreferencesModel;
 import javafx.application.Application;
+import javafx.application.Platform;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Scene;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonType;
+import javafx.scene.layout.Region;
 import javafx.scene.text.Font;
+import javafx.stage.Screen;
 import javafx.stage.Stage;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.util.Objects;
+import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * Initialises and displays the main window.
@@ -25,6 +33,7 @@ public class Main extends Application {
 
     private static Scene scene;
     private static Object controller;
+    private static Theme theme;
 
     /**
      * This method is called when the application is launched.
@@ -35,27 +44,51 @@ public class Main extends Application {
      */
     @Override
     public void start(Stage stage) throws IOException {
+        try {
+            SqliteConnection.getConnection();
+        } catch (DatabaseException e) {
+            showProblem(e.getMessage());
+            Platform.exit();
+            return;
+        }
+
+        // A small or heavily scaled screen can have less room than the usual size
+        Rectangle2D screen = Screen.getPrimary().getVisualBounds();
         stage.setTitle("DevDash");
-        stage.setMinWidth(980);
-        stage.setMinHeight(680);
         stage.setScene(createScene(1200, 800));
+        stage.setMinWidth(Math.min(980, screen.getWidth()));
+        stage.setMinHeight(Math.min(680, screen.getHeight()));
+        stage.setWidth(Math.min(1216, screen.getWidth()));
+        stage.setHeight(Math.min(840, screen.getHeight()));
         stage.show();
+    }
+
+    static void showProblem(String message) {
+        loadFonts();
+        Alert alert = new Alert(Alert.AlertType.ERROR, message, ButtonType.CLOSE);
+        alert.setTitle("DevDash");
+        alert.setHeaderText("DevDash can't start");
+        alert.setGraphic(null);
+        alert.getDialogPane().setMinHeight(Region.USE_PREF_SIZE);
+        alert.getDialogPane().setPrefWidth(480);
+        alert.getDialogPane().getStylesheets().setAll(stylesheets(Theme.LIGHT));
+        alert.showAndWait();
     }
 
     /**
      * Creates the scene with the login page in it.
      */
     static Scene createScene(double width, double height) throws IOException {
-        for (String name : FONTS) {
-            try (InputStream font = Main.class.getResourceAsStream("/fonts/" + name + ".ttf")) {
-                Font.loadFont(font, 12);
-            }
-        }
+        loadFonts();
         FXMLUtils loaded = FXMLUtils.loadFXML("main/LoginPage");
         controller = loaded.getController();
         scene = new Scene(loaded.getRoot(), width, height);
-        changeTheme(Theme.LIGHT);
+        changeTheme(PreferencesModel.getInstance().isDarkForEveryone() ? Theme.DARK : Theme.LIGHT);
         return scene;
+    }
+
+    private static void loadFonts() {
+        for (String name : FONTS) Font.loadFont(Main.class.getResourceAsStream("/fonts/" + name + ".ttf"), 12);
     }
 
     /**
@@ -91,11 +124,17 @@ public class Main extends Application {
      * @param theme The theme to apply to the current scene
      */
     public static void changeTheme(Theme theme) {
-        scene.getStylesheets().setAll(stylesheet("style.css"), stylesheet(theme.getCssFile()));
+        Main.theme = theme;
+        scene.getStylesheets().setAll(stylesheets(theme));
     }
 
-    private static String stylesheet(String name) {
-        return Objects.requireNonNull(Main.class.getResource("/css/" + name)).toExternalForm();
+    public static Theme getTheme() {
+        return theme;
+    }
+
+    private static List<String> stylesheets(Theme theme) {
+        return Stream.of("style.css", theme.getCssFile())
+                .map(name -> Main.class.getResource("/css/" + name).toExternalForm()).toList();
     }
 
     /**

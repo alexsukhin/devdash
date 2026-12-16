@@ -2,7 +2,10 @@ package com.example.devdash.controller;
 
 import com.example.devdash.Main;
 import com.example.devdash.helper.data.Session;
+import com.example.devdash.helper.ui.LiquidFill;
+import com.example.devdash.helper.ui.Theme;
 import com.example.devdash.model.auth.LoginModel;
+import com.example.devdash.model.auth.PreferencesModel;
 import com.example.devdash.model.auth.User;
 import javafx.fxml.FXML;
 import javafx.scene.control.Label;
@@ -23,6 +26,7 @@ public class SignupController {
 
     private final LoginModel loginModel = LoginModel.getInstance();
 
+    @FXML private LiquidFill liquid;
     @FXML private Label status;
     @FXML private TextField txtUsername;
     @FXML private TextField txtFirstName;
@@ -31,7 +35,8 @@ public class SignupController {
 
     @FXML
     public void initialize() {
-        if (!loginModel.isDbConnected()) status.setText("The database could not be opened.");
+        liquid.setLevel(0.3);
+        liquid.settle();
     }
 
     /**
@@ -39,7 +44,6 @@ public class SignupController {
      */
     @FXML
     private void signup() {
-        if (!loginModel.isDbConnected()) return;
         try {
             if (!txtUsername.getText().isBlank() && loginModel.doesUserExist(txtUsername.getText())) {
                 status.setText("That username is taken.");
@@ -51,6 +55,7 @@ public class SignupController {
                 status.setText("Fill in every field.");
                 return;
             }
+            PreferencesModel.getInstance().updateDarkMode(user.getID(), Main.getTheme() == Theme.DARK);
             Session.getInstance().setUser(user);
             Main.setRoot("main/Dashboard");
         } catch (SQLException | IOException e) {

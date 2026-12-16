@@ -37,13 +37,16 @@ public class StatsController implements TypingTestPaneController {
         List<TypingSession> sessions = typingModel.getSessions(userId);
         sessions.sort(Comparator.comparing(TypingSession::getStartTime));
         chart.setVisible(!sessions.isEmpty());
+        chart.setManaged(!sessions.isEmpty());
+        summary.getStyleClass().remove("dim");
         if (sessions.isEmpty()) {
+            summary.getStyleClass().add("dim");
             summary.setText("Finish a typing test and your speed will show up here.");
             return;
         }
 
         List<Double> wpm = sessions.stream().map(TypingSession::getWpm).toList();
-        summary.setText(String.format("%d %s, averaging %.0f wpm. Best %.0f.", wpm.size(), wpm.size() == 1 ? "test" : "tests",
+        summary.setText(String.format("%d %s, averaging %.0f WPM. Best %.0f.", wpm.size(), wpm.size() == 1 ? "test" : "tests",
                 wpm.stream().mapToDouble(d -> d).average().orElse(0), wpm.stream().mapToDouble(d -> d).max().orElse(0)));
         attemptAxis.setLowerBound(0);
         int tick = 1 + (wpm.size() - 1) / 8;
@@ -69,7 +72,7 @@ public class StatsController implements TypingTestPaneController {
         for (int i = 0; i < wpm.size(); i++) {
             Node dot = results.getData().get(i).getNode();
             dot.getStyleClass().add(stats.isOutlier(i) ? "outlier" : "result");
-            Tooltip.install(dot, new Tooltip(String.format("%.0f wpm, %s", wpm.get(i), sessions.get(i).getStartTime())));
+            Tooltip.install(dot, new Tooltip(String.format("%.0f WPM on %s", wpm.get(i), sessions.get(i).getDay())));
         }
     }
 }

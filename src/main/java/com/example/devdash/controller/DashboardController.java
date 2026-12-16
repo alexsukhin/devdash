@@ -147,7 +147,6 @@ public class DashboardController {
     @FXML
     private void switchToLogin() throws IOException {
         Main.setRoot("main/LoginPage");
-        Main.changeTheme(Theme.LIGHT);
         Session.getInstance().clear();
     }
 

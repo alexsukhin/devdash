@@ -135,6 +135,7 @@ public class TypingTestController implements TypingTestPaneController {
     private void showStreak() {
         int streak = model.getUserStreak(userId);
         streakLabel.setVisible(streak > 0);
+        streakLabel.setManaged(streak > 0);
         streakLabel.setText(String.valueOf(streak));
     }
 

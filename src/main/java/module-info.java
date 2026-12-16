@@ -5,8 +5,10 @@ module com.example.devdash {
     requires java.desktop;
     requires java.naming;
     requires org.kordamp.ikonli.javafx;
+    requires org.kordamp.ikonli.fontawesome5; // or javafx:run leaves the icons where they cannot be found
     requires org.kohsuke.github.api;
-
+    requires com.sun.jna;
+    requires com.sun.jna.platform;
 
     opens com.example.devdash to javafx.fxml;
     exports com.example.devdash;

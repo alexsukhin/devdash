@@ -28,13 +28,21 @@
 .toolbar { -fx-padding: 10 10 8 12; -fx-spacing: 8; }
 .pane { -fx-padding: 4 8 2 8; -fx-spacing: 8; }
 .empty { -fx-padding: 14 16; }
-.auth { -fx-spacing: 6; }
-.auth > .title { -fx-padding: 0 0 10 0; }
+.button:disabled { -fx-opacity: 0.45; }
+.welcome { -fx-padding: 8; -fx-spacing: 8; }
+.welcome-title { -fx-font-family: "Poppins Light"; -fx-font-size: 46px; }
+.auth { -fx-spacing: 6; -fx-font-size: 14px; }
+.auth > .title { -fx-font-size: 24px; -fx-padding: 0 0 8 0; }
+.auth > .text-field { -fx-padding: 7 10; }
+.auth > .button { -fx-padding: 8 13; }
 .form { -fx-hgap: 14; -fx-vgap: 10; -fx-padding: 16 16 4 16; }
 .form > .text-field, .form > .combo-box-base, .form > .spinner { -fx-pref-width: 260; }
 .dialog-pane { -fx-background-color: -card; }
 .dialog-pane > .header-panel { -fx-background-color: -card; }
-.dialog-pane > .header-panel > .label { -fx-font-size: 16px; }
+.dialog-pane > .header-panel { -fx-padding: 16 16 0 16; }
+.dialog-pane > .header-panel > .label { -fx-font-family: "Poppins Light"; -fx-font-size: 19px; }
+.dialog-pane > .content.label { -fx-padding: 10 16 6 16; }
+.dialog-pane > .button-bar > .container { -fx-padding: 14 16 16 16; }
 
 /* Buttons */
 .button, .menu-button, .toggle-button, .combo-box-base, .text-field, .spinner {
@@ -45,26 +53,25 @@
 .button, .toggle-button { -fx-padding: 6 13; }
 .button:hover, .combo-box-base:hover, .year-button:hover { -fx-background-color: -border, -hover; }
 .button:armed { -fx-background-color: -border, -selected; }
-.button:focused, .menu-button:focused, .toggle-button:focused, .combo-box-base:focused, .text-field:focused, .spinner:focused {
+.button:focus-visible, .menu-button:focus-visible, .toggle-button:focus-visible, .combo-box-base:focus-visible, .text-field:focused, .spinner:focused {
     -fx-background-color: -text, -field;
     -fx-background-insets: 0, 2;
     -fx-background-radius: 5, 3;
 }
 .button:default { -fx-background-color: -text; -fx-background-insets: 0; -fx-text-fill: -card; }
 .button:default:hover { -fx-opacity: 0.88; }
-.button:default:focused { -fx-background-color: -text, -card, -text; -fx-background-insets: -3, -2, 0; -fx-background-radius: 8, 7, 5; }
+.button:default:focus-visible { -fx-background-color: -text, -card, -text; -fx-background-insets: -3, -2, 0; -fx-background-radius: 8, 7, 5; }
 .quiet, .option, .icon-tab { -fx-background-color: transparent; -fx-padding: 5 9; }
 .quiet > .label { -fx-padding: 0; }
 .quiet > .arrow-button { -fx-padding: 0 0 0 7; }
 .quiet:hover, .option:hover, .icon-tab:hover { -fx-background-color: -selected; -fx-background-insets: 0; }
-.quiet:focused, .option:focused, .icon-tab:focused { -fx-background-color: -text, -card; -fx-background-insets: 0, 2; }
-.auth > .quiet { -fx-padding: 5 0; }
+.quiet:focus-visible, .option:focus-visible, .icon-tab:focus-visible { -fx-background-color: -text, -card; -fx-background-insets: 0, 2; }
 
 /* Focus and Break, and the icons over the typing test: a line marks the open one */
 .half { -fx-font-family: "Poppins Light"; -fx-font-size: 18px; -fx-padding: 15 0; -fx-background-color: transparent; -fx-border-color: -border; -fx-border-width: 0 0 2 0; }
 .half:hover { -fx-background-color: -selected; -fx-background-insets: 0; -fx-background-radius: 5 5 0 0; }
 .half:selected { -fx-background-color: -selected; -fx-background-insets: 0; -fx-background-radius: 5 5 0 0; -fx-border-color: -text; }
-.half:focused { -fx-background-color: -text, -selected; -fx-background-insets: 0, 2; -fx-background-radius: 5 5 0 0, 3 3 0 0; }
+.half:focus-visible { -fx-background-color: -text, -selected; -fx-background-insets: 0, 2; -fx-background-radius: 5 5 0 0, 3 3 0 0; }
 .icon-tabs { -fx-spacing: 26; }
 .icon-tab { -fx-padding: 7 12 6 12; -fx-border-color: transparent; -fx-border-width: 0 0 2 0; }
 .icon-tab .ikonli-font-icon { -fx-icon-size: 17px; }
@@ -74,7 +81,7 @@
 .options > .label { -fx-padding: 0 8 0 3; }
 .option { -fx-padding: 2 8; -fx-text-fill: -dim; }
 .option:selected { -fx-background-color: -selected; -fx-background-insets: 0; -fx-text-fill: -text; }
-.option:selected:focused { -fx-background-color: -text, -selected; -fx-background-insets: 0, 2; }
+.option:selected:focus-visible { -fx-background-color: -text, -selected; -fx-background-insets: 0, 2; }
 
 /* Fields and lists */
 .text-input { -fx-prompt-text-fill: -dim; -fx-highlight-fill: -selected; -fx-highlight-text-fill: -text; }
@@ -130,7 +137,9 @@
 .typed-right { -fx-fill: -text; }
 .typed-wrong { -fx-fill: -important; }
 .next { -fx-fill: -text; -fx-underline: true; }
-.leaderboard { -fx-hgap: 10; -fx-vgap: 8; }
+.session { -fx-padding: 7 10; -fx-spacing: 8; -fx-background-radius: 5; }
+.session-box { -fx-background-color: -column; }
+.leaderboard-heading > .label { -fx-text-fill: -dim; }
 
 .chart { -fx-padding: 0; }
 .chart-content { -fx-padding: 4 4 0 0; }

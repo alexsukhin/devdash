@@ -128,6 +128,7 @@ public class PomodoroCardController implements DashboardCard {
     private void changeTime() {
         Dialog<ButtonType> dialog = new Dialog<>();
         dialog.setTitle("Timer lengths");
+        dialog.setHeaderText(dialog.getTitle());
         Spinner<Integer> focus = new Spinner<>(5, 180, prefs.getFocusTime(userId));
         Spinner<Integer> rest = new Spinner<>(1, 60, prefs.getBreakTime(userId));
 

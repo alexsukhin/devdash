@@ -33,6 +33,7 @@ public class TaskDialog {
         boolean isEdit = task != null;
         Dialog<ButtonType> dialog = new Dialog<>();
         dialog.setTitle(isEdit ? "Edit task" : "New task");
+        dialog.setHeaderText(dialog.getTitle());
         ButtonType save = new ButtonType(isEdit ? "Save" : "Add", ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().addAll(save, ButtonType.CANCEL);
 

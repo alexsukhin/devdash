@@ -21,7 +21,7 @@ import java.time.format.DateTimeFormatter;
 /**
  * Creates the rows shown on the task board.
  * Double-click or Enter edits a task, Delete removes it,
- * Ctrl+Left and Ctrl+Right move it between columns.
+ * the arrow keys go to a task nearby, and Ctrl+Left and Ctrl+Right move the task between columns.
  *
  * Author: Alexander Sukhin
  * Version: 31/08/2025
@@ -35,6 +35,9 @@ public class TaskNodeFactory {
         void delete(Task task);
 
         void move(Task task, int columns);
+
+        /** Moves the focus, not the task. */
+        void step(Node row, int columns, int rows);
     }
 
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMM");
@@ -70,8 +73,10 @@ public class TaskNodeFactory {
             switch (event.getCode()) {
                 case ENTER -> actions.edit(task);
                 case DELETE -> actions.delete(task);
-                case LEFT -> { if (event.isShortcutDown()) actions.move(task, -1); }
-                case RIGHT -> { if (event.isShortcutDown()) actions.move(task, 1); }
+                case UP -> actions.step(row, 0, -1);
+                case DOWN -> actions.step(row, 0, 1);
+                case LEFT -> { if (event.isShortcutDown()) actions.move(task, -1); else actions.step(row, -1, 0); }
+                case RIGHT -> { if (event.isShortcutDown()) actions.move(task, 1); else actions.step(row, 1, 0); }
                 default -> { return; }
             }
             event.consume();
@@ -97,6 +102,8 @@ public class TaskNodeFactory {
         LocalDate due = task.getDueDate();
         Label label = new Label("Due " + due.format(DAY));
         label.getStyleClass().add("small");
+        label.setWrapText(true);
+        label.setMinHeight(Label.USE_PREF_SIZE);
         if (due.isBefore(LocalDate.now()) && !isDone(task)) {
             label.setText("Overdue, " + due.format(DAY));
             label.setGraphic(new FontIcon("fas-exclamation-triangle"));

@@ -4,14 +4,14 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.layout.VBox?>
 
-<VBox styleClass="pane" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.devdash.controller.cards.typingtest.StatsController">
-    <Label fx:id="summary" wrapText="true"/>
+<VBox alignment="CENTER" styleClass="pane" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.devdash.controller.cards.typingtest.StatsController">
+    <Label fx:id="summary" textAlignment="CENTER" wrapText="true"/>
     <LineChart fx:id="chart" animated="false" legendVisible="false" minHeight="0" verticalGridLinesVisible="false" VBox.vgrow="ALWAYS">
         <xAxis>
             <NumberAxis fx:id="attemptAxis" autoRanging="false" label="Test" minorTickVisible="false"/>
         </xAxis>
         <yAxis>
-            <NumberAxis label="wpm" minorTickVisible="false"/>
+            <NumberAxis label="WPM" minorTickVisible="false"/>
         </yAxis>
     </LineChart>
 </VBox>

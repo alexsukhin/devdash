@@ -2,6 +2,7 @@ package com.example.devdash.controller;
 
 import com.example.devdash.Main;
 import com.example.devdash.helper.data.Session;
+import com.example.devdash.helper.ui.LiquidFill;
 import com.example.devdash.model.auth.LoginModel;
 import com.example.devdash.model.auth.User;
 import javafx.fxml.FXML;
@@ -23,13 +24,15 @@ public class LoginController {
 
     private final LoginModel loginModel = LoginModel.getInstance();
 
+    @FXML private LiquidFill liquid;
     @FXML private Label status;
     @FXML private TextField txtUsername;
     @FXML private PasswordField txtPassword;
 
     @FXML
     public void initialize() {
-        if (!loginModel.isDbConnected()) status.setText("The database could not be opened.");
+        liquid.setLevel(0.3);
+        liquid.settle();
     }
 
     /**
@@ -37,7 +40,6 @@ public class LoginController {
      */
     @FXML
     private void login() {
-        if (!loginModel.isDbConnected()) return;
         if (txtUsername.getText().isBlank() || txtPassword.getText().isEmpty()) {
             status.setText("Enter your username and password.");
             return;

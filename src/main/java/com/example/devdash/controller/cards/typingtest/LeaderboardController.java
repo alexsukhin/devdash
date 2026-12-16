@@ -4,9 +4,12 @@ import com.example.devdash.model.auth.LoginModel;
 import com.example.devdash.model.typingtest.TypingSession;
 import com.example.devdash.model.typingtest.TypingTestModel;
 import javafx.fxml.FXML;
-import javafx.geometry.HPos;
+import javafx.geometry.Pos;
 import javafx.scene.control.Label;
-import javafx.scene.layout.GridPane;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
 
 import java.util.List;
 
@@ -18,8 +21,11 @@ import java.util.List;
  */
 public class LeaderboardController implements TypingTestPaneController {
 
+    private static final double[] WIDTHS = {24, 100, 50, 76, 92};
+
     @FXML private TestOptions options;
-    @FXML private GridPane table;
+    @FXML private ScrollPane scroll;
+    @FXML private VBox table;
     @FXML private Label empty;
 
     private final TypingTestModel typingModel = new TypingTestModel();
@@ -34,24 +40,29 @@ public class LeaderboardController implements TypingTestPaneController {
     public void resetPane() {
         List<TypingSession> sessions = typingModel.getQuickestSessions(options.getLength(), options.hasPunctuation());
         table.getChildren().clear();
-        table.setVisible(!sessions.isEmpty());
+        scroll.setVisible(!sessions.isEmpty());
         empty.setVisible(sessions.isEmpty());
 
-        addRow(0, "dim", "", "Name", "wpm", "Words right", "Date");
+        addRow("leaderboard-heading", "#", "Name", "WPM", "Accuracy", "Date");
         for (int i = 0; i < sessions.size(); i++) {
             TypingSession session = sessions.get(i);
-            addRow(i + 1, "plain", String.valueOf(i + 1), loginModel.getUsername(session.getUserId()),
-                    String.format("%.0f", session.getWpm()), String.format("%.0f%%", session.getAccuracy()),
-                    session.getStartTime().split(" ")[0]);
+            addRow(i % 2 == 0 ? "session-box" : "session-plain", String.valueOf(i + 1), loginModel.getUsername(session.getUserId()),
+                    String.format("%.0f", session.getWpm()), String.format("%.0f%%", session.getAccuracy()), session.getDay());
         }
     }
 
-    private void addRow(int row, String styleClass, String... cells) {
-        for (int column = 0; column < cells.length; column++) {
-            Label label = new Label(cells[column]);
-            label.getStyleClass().add(styleClass);
-            if (column >= 2) GridPane.setHalignment(label, HPos.RIGHT);
-            table.add(label, column, row);
+    private void addRow(String styleClass, String... cells) {
+        HBox row = new HBox();
+        row.getStyleClass().addAll("session", styleClass);
+        for (int i = 0; i < cells.length; i++) {
+            Label cell = new Label(cells[i]);
+            cell.setMinWidth(i == 1 ? 0 : WIDTHS[i]);
+            cell.setPrefWidth(WIDTHS[i]);
+            if (i == 1) HBox.setHgrow(cell, Priority.ALWAYS);
+            if (i == 1) cell.setMaxWidth(Double.MAX_VALUE);
+            cell.setAlignment(i < 2 ? Pos.CENTER_LEFT : Pos.CENTER_RIGHT);
+            row.getChildren().add(cell);
         }
+        table.getChildren().add(row);
     }
 }

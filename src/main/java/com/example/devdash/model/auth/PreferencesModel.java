@@ -36,6 +36,19 @@ public class PreferencesModel {
 
     public void updateDarkMode(int userId, boolean darkMode) { write("darkMode", userId, darkMode ? 1 : 0); }
 
+    /**
+     * @return True if there are accounts and all of them use the dark theme, so the login page can match
+     */
+    public boolean isDarkForEveryone() {
+        try (Statement stmt = connection.createStatement();
+             ResultSet rs = stmt.executeQuery("SELECT MIN(COALESCE(darkMode, 0)) FROM UserPreferences")) {
+            return rs.next() && rs.getInt(1) != 0;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+
     /** @return Focus length in minutes */
     public int getFocusTime(int userId) { return read("focusTime", userId, 25); }
 
@@ -61,7 +74,10 @@ public class PreferencesModel {
         try (PreparedStatement stmt = connection.prepareStatement(sql)) {
             stmt.setInt(1, userId);
             try (ResultSet rs = stmt.executeQuery()) {
-                if (rs.next()) return rs.getInt(1);
+                if (rs.next()) {
+                    int value = rs.getInt(1);
+                    if (!rs.wasNull()) return value;
+                }
             }
         } catch (SQLException e) {
             e.printStackTrace();

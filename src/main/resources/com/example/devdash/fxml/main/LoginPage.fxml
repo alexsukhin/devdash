@@ -1,18 +1,30 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import com.example.devdash.helper.ui.LiquidFill?>
 <?import javafx.scene.control.*?>
-<?import javafx.scene.layout.StackPane?>
-<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.layout.*?>
 
-<StackPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.devdash.controller.LoginController">
-    <VBox alignment="CENTER_LEFT" maxWidth="280" styleClass="auth">
-        <Label styleClass="title" text="DevDash"/>
-        <Label labelFor="$txtUsername" text="Username"/>
-        <TextField fx:id="txtUsername"/>
-        <Label labelFor="$txtPassword" text="Password"/>
-        <PasswordField fx:id="txtPassword"/>
-        <Label fx:id="status" styleClass="important" wrapText="true"/>
-        <Button defaultButton="true" maxWidth="Infinity" onAction="#login" text="Log in"/>
-        <Button onAction="#switchToSignup" styleClass="quiet" text="Create an account"/>
-    </VBox>
-</StackPane>
+<HBox styleClass="welcome" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.devdash.controller.LoginController">
+    <StackPane minWidth="0" prefWidth="100" styleClass="dashboard-card" HBox.hgrow="ALWAYS">
+        <LiquidFill fx:id="liquid"/>
+        <VBox alignment="CENTER">
+            <Label styleClass="welcome-title" text="DevDash"/>
+            <Label text="Integrate DevDash into your workflow"/>
+        </VBox>
+    </StackPane>
+    <StackPane minWidth="0" prefWidth="100" HBox.hgrow="ALWAYS">
+        <VBox alignment="CENTER_LEFT" maxWidth="270" styleClass="auth">
+            <Label styleClass="title" text="Log in"/>
+            <Label labelFor="$txtUsername" text="Username"/>
+            <TextField fx:id="txtUsername"/>
+            <Label labelFor="$txtPassword" text="Password"/>
+            <PasswordField fx:id="txtPassword"/>
+            <Label fx:id="status" styleClass="important" wrapText="true"/>
+            <Button defaultButton="true" maxWidth="Infinity" onAction="#login" text="Log in"/>
+            <HBox alignment="CENTER">
+                <Label styleClass="dim" text="Don't have an account?"/>
+                <Button onAction="#switchToSignup" styleClass="quiet" text="Sign up"/>
+            </HBox>
+        </VBox>
+    </StackPane>
+</HBox>

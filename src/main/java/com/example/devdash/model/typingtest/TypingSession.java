@@ -1,5 +1,8 @@
 package com.example.devdash.model.typingtest;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+
 /**
  * Represents a typing test session record for a user.
  * Stores metadata like test length, punctuation settings, WPM, accuracy, and timestamps.
@@ -63,6 +66,13 @@ public class TypingSession {
     }
 
     /** @return Start time of the test (formatted as string) */
+    /**
+     * @return The day it was taken, such as "16 Dec 2026"
+     */
+    public String getDay() {
+        return LocalDate.parse(startTime.substring(0, 10)).format(DateTimeFormatter.ofPattern("d MMM yyyy"));
+    }
+
     public String getStartTime() {
         return startTime;
     }

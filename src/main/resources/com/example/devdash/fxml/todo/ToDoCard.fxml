@@ -5,8 +5,8 @@
 
 <VBox fx:id="rootNode" styleClass="dashboard-card" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.devdash.controller.cards.todo.ToDoCardController">
     <HBox alignment="CENTER_LEFT" styleClass="toolbar">
-        <ComboBox fx:id="sprintComboBox" accessibleText="Sprint" prefWidth="170"/>
-        <Label fx:id="sprintDates" styleClass="dim"/>
+        <ComboBox fx:id="sprintComboBox" accessibleText="Sprint" minWidth="110" prefWidth="170"/>
+        <Label fx:id="sprintDates" minWidth="-Infinity" styleClass="dim"/>
         <Region HBox.hgrow="ALWAYS"/>
         <Button fx:id="finishSprintButton" minWidth="-Infinity" onAction="#finishSprint" text="Finish sprint"/>
         <Button minWidth="-Infinity" onAction="#addSprint" text="+ Add a sprint"/>

@@ -51,6 +51,12 @@
       <artifactId>github-api</artifactId>
       <version>1.327</version>
     </dependency>
+    <dependency>
+      <!-- Windows data protection for the GitHub token -->
+      <groupId>net.java.dev.jna</groupId>
+      <artifactId>jna-platform</artifactId>
+      <version>5.17.0</version>
+    </dependency>
 
     <dependency>
       <groupId>org.junit.jupiter</groupId>

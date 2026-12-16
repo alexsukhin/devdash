@@ -1,6 +1,7 @@
 package com.example.devdash.model.auth;
 
 import com.example.devdash.helper.data.SqliteConnection;
+import com.sun.jna.platform.win32.Win32Exception;
 
 import java.sql.*;
 
@@ -36,21 +37,8 @@ public class LoginModel {
     }
 
     /**
-     * Checks if the database connection is valid and open.
-     *
-     * @return True if connected and not closed, false otherwise
-     */
-    public boolean isDbConnected() {
-        try {
-            return connection != null && !connection.isClosed();
-        } catch (SQLException e) {
-            return false;
-        }
-    }
-
-    /**
      * Attempts to authenticate a user by username and password.
-     * An account from before hashing was added is upgraded the first time it logs in.
+     * A password or GitHub token that an older version stored as plain text is protected here.
      *
      * @param username The username provided
      * @param password The password provided
@@ -70,13 +58,16 @@ public class LoginModel {
                 String stored = resultSet.getString("password");
                 if (stored == null || !PasswordHasher.matches(password, stored)) return null;
 
-                User user = new User(
-                        resultSet.getString("username"),
-                        resultSet.getString("accessToken"),
-                        resultSet.getInt("id")
-                );
-                if (PasswordHasher.isLegacy(stored)) updatePassword(user.getID(), password);
-                return user;
+                int id = resultSet.getInt("id");
+                String storedToken = resultSet.getString("accessToken");
+                if (storedToken != null && storedToken.isBlank()) storedToken = null;
+                String token = storedToken == null ? null : TokenProtection.unprotect(storedToken);
+
+                if (PasswordHasher.isLegacy(stored)) updatePassword(id, password);
+                if (token != null && TokenProtection.isAvailable() && !TokenProtection.isProtected(storedToken)) {
+                    setGitHubAccessToken(token, id);
+                }
+                return new User(resultSet.getString("username"), token, id);
             }
         }
     }
@@ -167,14 +158,16 @@ public class LoginModel {
      *
      * @param accessToken GitHub personal access token, or null to unlink
      * @param userID      User's id
+     * @return True if it was saved
      */
-    public void setGitHubAccessToken(String accessToken, int userID) {
+    public boolean setGitHubAccessToken(String accessToken, int userID) {
         try (PreparedStatement stmt = connection.prepareStatement("UPDATE User SET accessToken = ? WHERE id = ?")) {
-            stmt.setString(1, accessToken);
+            stmt.setString(1, accessToken == null ? null : TokenProtection.protect(accessToken));
             stmt.setInt(2, userID);
-            stmt.executeUpdate();
-        } catch (SQLException e) {
-            e.printStackTrace();
+            return stmt.executeUpdate() > 0;
+        } catch (SQLException | Win32Exception e) {
+            System.err.println("Could not save the GitHub token: " + e.getMessage());
+            return false;
         }
     }
 

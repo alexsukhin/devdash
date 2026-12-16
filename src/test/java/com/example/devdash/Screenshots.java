@@ -6,12 +6,12 @@ import com.example.devdash.controller.cards.pomodoro.PomodoroCardController;
 import com.example.devdash.helper.data.Session;
 import com.example.devdash.helper.data.SqliteConnection;
 import com.example.devdash.helper.data.TestDatabase;
+import com.example.devdash.helper.ui.Theme;
 import com.example.devdash.helper.ui.LiquidFill;
 import com.example.devdash.model.auth.LoginModel;
 import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.Scene;
-import javafx.scene.control.MenuButton;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.image.PixelReader;
 import javafx.scene.image.WritableImage;
@@ -63,35 +63,44 @@ class Screenshots {
 
     private void drawAll() throws Exception {
         scene = Main.createScene(1200, 800);
-        save("login");
+        both("login");
+        press("Log in");
+        save("login-error");
         Main.setRoot("main/SignupPage");
-        save("signup");
+        both("signup");
 
         Session.getInstance().setUser(LoginModel.getInstance().signup("sam", "Sam", "Lee", "sample password"));
         Main.setRoot("main/Dashboard");
-        save("empty");
+        both("empty");
+        press("Progress");
+        save("progress-empty");
+        press("Leaderboard");
+        save("leaderboard-empty");
 
         addSampleData(SqliteConnection.getConnection());
         Main.setRoot("main/Dashboard");
         GitHubSample.fill(dashboard());
         runTimer(9 * 60);
-        save("dashboard-light");
-        press("Switch to the dark theme");
-        save("dashboard-dark");
+        both("dashboard");
         press("Progress");
-        save("progress-dark");
-        press("Switch to the light theme");
-        save("progress-light");
+        both("progress");
         press("Leaderboard");
-        save("leaderboard-light");
+        both("leaderboard");
 
         press("Typing test");
-        resize(980, 640);
-        save("small-light");
-        ((MenuButton) scene.lookup(".menu-button")).getItems().stream().skip(2)
-                .forEach(item -> ((javafx.scene.control.CheckMenuItem) item).setSelected(false));
-        resize(1600, 900);
-        save("two-panels-wide");
+        resize(964, 641); // the smallest window, less its frame
+        save("small");
+        resize(1904, 1001);
+        save("large");
+    }
+
+    private void both(String name) throws Exception {
+        Main.changeTheme(Theme.DARK);
+        press("Switch to the dark theme"); // the dashboard also changes its icon
+        save(name + "-dark");
+        Main.changeTheme(Theme.LIGHT);
+        press("Switch to the light theme");
+        save(name + "-light");
     }
 
     private DashboardController dashboard() throws Exception {
@@ -100,7 +109,7 @@ class Screenshots {
         return (DashboardController) field.get(null);
     }
 
-    /** Moves the timer on without waiting, then types part of a word. */
+    /** Moves the timer on without waiting. */
     private void runTimer(int seconds) throws Exception {
         var field = DashboardController.class.getDeclaredField("cards");
         field.setAccessible(true);
@@ -171,5 +180,9 @@ class Screenshots {
                     + time + "', '" + time + "', " + wpm + ", " + (90 + random.nextInt(2) * 10) + ")");
         }
         TestDatabase.run(db, "UPDATE User SET typingStreak = 6");
+        TestDatabase.run(db, "INSERT INTO User (username, firstName, lastName, password) VALUES ('robin', 'Robin', 'Ash', 'x')");
+        String monday = today.minusDays(2) + " 10:00:00";
+        TestDatabase.run(db, "INSERT INTO TypingSession (userId, testLength, punctuation, startTime, endTime, wpm, accuracy) VALUES (2, 10, 0, '"
+                + monday + "', '" + monday + "', 64, 90)");
     }
 }

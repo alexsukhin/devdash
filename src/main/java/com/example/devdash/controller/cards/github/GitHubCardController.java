@@ -93,7 +93,6 @@ public class GitHubCardController implements DashboardCard {
 
     private void showUnlinked() {
         account.setText("Status: not linked");
-        yearSummary.setVisible(false);
         history = new CommitHistory(List.of(), 0);
         showYear();
         linkButton.setText("[Link GitHub]");
@@ -108,13 +107,15 @@ public class GitHubCardController implements DashboardCard {
         messageButton.setOnAction(e -> onAction.run());
         messagePane.setVisible(true);
         content.setVisible(false);
+        yearSummary.setVisible(false);
     }
 
     private void askForToken() {
         Dialog<ButtonType> dialog = new Dialog<>();
         dialog.setTitle("Link GitHub");
+        dialog.setHeaderText(dialog.getTitle());
         PasswordField token = new PasswordField();
-        Label help = new Label("Create one under Developer settings on GitHub, with read access to your repositories. It is kept in DevDash's database on this computer.");
+        Label help = new Label("Create one under Developer settings on GitHub, with read access to your repositories. DevDash keeps it on this computer.");
         help.setWrapText(true);
         help.setPrefWidth(300);
         help.getStyleClass().add("dim");
@@ -140,11 +141,13 @@ public class GitHubCardController implements DashboardCard {
         showMessage("Connecting to GitHub...", null, () -> { });
         run(() -> new GitHubService(token), connected -> {
             service = connected;
+            boolean isSaved = true;
             if (!token.equals(user.getAccessToken())) {
-                LoginModel.getInstance().setGitHubAccessToken(token, user.getID());
+                isSaved = LoginModel.getInstance().setGitHubAccessToken(token, user.getID());
                 user.setAccessToken(token);
             }
             showAccount(connected.getUsername(), connected.getRepositoryNames());
+            if (!isSaved) account.setText(account.getText() + " until you log out");
             loadCommits();
         }, error -> {
             boolean rejected = error instanceof HttpException http && http.getResponseCode() == 401;
@@ -188,7 +191,7 @@ public class GitHubCardController implements DashboardCard {
         content.setVisible(true);
         showNote("Loading commits...");
         run(() -> source.fetchCommits(name, start, end), this::showCommits,
-                error -> showNote("The commits could not be loaded. Choose Show to try again."));
+                error -> showNote("The commits could not be loaded. Choose Apply to try again."));
     }
 
     void showCommits(CommitHistory commits) {
