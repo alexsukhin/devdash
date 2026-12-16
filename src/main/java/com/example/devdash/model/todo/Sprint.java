@@ -9,63 +9,32 @@ import java.time.LocalDate;
  * Version: 31/08/2025
  */
 public class Sprint {
-    private int id;
-    private int userId;
-    private String name;
-    private LocalDate startDate;
-    private LocalDate endDate;
+    private final int id;
+    private final String name;
+    private final LocalDate startDate;
+    private final LocalDate endDate;
 
     /**
-     * Constructs a sprint with only an ID and name.
-     * Useful for No Sprint options
-     *
-     * @param id   The sprint's ID
-     * @param name the name of the sprint
-     */
-    public Sprint(int id, String name) {
-        this.id = id;
-        this.userId = 0;
-        this.name = name;
-        this.startDate = null;
-        this.endDate = null;
-    }
-
-    /**
-     * Constructs a sprint with full details.
-     *
-     * @param id        The sprint's ID
-     * @param userId    The user's id
+     * @param id        The sprint's ID, or 0 for the "No sprint" option
      * @param name      the name of the sprint
-     * @param startDate the sprint start date
-     * @param endDate   the sprint end date
+     * @param startDate the sprint start date, null for "No sprint"
+     * @param endDate   the sprint end date, null for "No sprint"
      */
-    public Sprint(int id, int userId, String name, LocalDate startDate, LocalDate endDate) {
+    public Sprint(int id, String name, LocalDate startDate, LocalDate endDate) {
         this.id = id;
-        this.userId = userId;
         this.name = name;
         this.startDate = startDate;
         this.endDate = endDate;
     }
 
-    /**
-     * @return The sprint's ID
-     */
-    public int getId() {
-        return id;
-    }
+    public int getId() { return id; }
 
-    /**
-     * @return The sprint's name
-     */
-    public String getName() {
-        return name;
-    }
+    public String getName() { return name; }
 
-    /**
-     * @return The name of the sprint
-     */
+    public LocalDate getStartDate() { return startDate; }
+
+    public LocalDate getEndDate() { return endDate; }
+
     @Override
-    public String toString() {
-        return name;
-    }
+    public String toString() { return name; }
 }

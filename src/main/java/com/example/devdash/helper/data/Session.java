@@ -63,13 +63,4 @@ public class Session {
     public void clear() {
         currentUser = null;
     }
-
-    /**
-     * Returns true if a user is currently logged in, false otherwise.
-     *
-     * @return true if logged in, false if not
-     */
-    public boolean isLoggedIn() {
-        return currentUser != null;
-    }
 }

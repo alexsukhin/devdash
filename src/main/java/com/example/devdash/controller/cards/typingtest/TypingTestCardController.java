@@ -1,105 +1,57 @@
 package com.example.devdash.controller.cards.typingtest;
 
 import com.example.devdash.controller.cards.DashboardCard;
-import com.example.devdash.helper.data.Session;
 import com.example.devdash.helper.ui.FXMLUtils;
-import com.example.devdash.model.typingtest.TypingTestModel;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
-import javafx.scene.control.Button;
-import javafx.scene.control.Label;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+
 import java.io.IOException;
-import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Controller for the Typing Test card in the dashboard.
+ * Controller for the typing panel, which switches between the test,
+ * the user's progress and the leaderboard.
  *
  * Author: Alexander Sukhin
- * Version: 28/08/2025
+ * Version: 20/08/2025
  */
 public class TypingTestCardController implements DashboardCard {
 
     @FXML private VBox rootNode;
     @FXML private StackPane contentPane;
+    @FXML private ToggleGroup tabs;
+    @FXML private ToggleButton testTab;
+    @FXML private ToggleButton progressTab;
+    @FXML private ToggleButton leaderboardTab;
 
-    @FXML private Button typingButton;     // fas-keyboard
-    @FXML private Button statsButton;      // fas-info-circle
-    @FXML private Button leaderboardButton;// fas-crown
-    @FXML private Button settingsButton;   // fas-cog
+    private final Map<ToggleButton, FXMLUtils> panes = new HashMap<>();
 
-    private final Map<Button, Node> buttonViews = new HashMap<>();
-    private final Map<Button, TypingTestPaneController> buttonControllers = new HashMap<>();
-    private Button currentButton;
-
-    /**
-     * Called automatically after the FXML file is loaded.
-     * Initializes the controller by loading FXML sub panes,
-     * setting up default view and binds actions for switching views.
-     *
-     * @throws IOException If any FXML loading fails
-     * @throws SQLException If database errors occur during initialization
-     */
     @FXML
-    public void initialize() throws IOException, SQLException {
-        loadPane(typingButton, "typingtest/TypingTest");
-        loadPane(statsButton, "typingtest/Stats");
-        loadPane(leaderboardButton, "typingtest/Leaderboard");
-        loadPane(settingsButton, "typingtest/Settings");
+    public void initialize() throws IOException {
+        panes.put(testTab, FXMLUtils.loadFXML("typingtest/TypingTest"));
+        panes.put(progressTab, FXMLUtils.loadFXML("typingtest/Stats"));
+        panes.put(leaderboardTab, FXMLUtils.loadFXML("typingtest/Leaderboard"));
 
-        displayPane(typingButton);
-
-        typingButton.setOnAction(e -> displayPane(typingButton));
-        statsButton.setOnAction(e -> displayPane(statsButton));
-        leaderboardButton.setOnAction(e -> displayPane(leaderboardButton));
-        settingsButton.setOnAction(e -> displayPane(settingsButton));
+        tabs.selectedToggleProperty().addListener((obs, old, selected) -> {
+            if (selected == null) tabs.selectToggle(old);
+            else if (old != null) show((ToggleButton) selected);
+        });
+        show(testTab);
     }
 
-    /**
-     * Loads an FXML view and its controller and maps them to the specified button.
-     *
-     * @param button The button associated with this view
-     * @param fxmlName The FXML resource path to load
-     * @throws IllegalStateException if the loaded controller does not implement TypingTestPaneController
-     */
-    private void loadPane(Button button, String fxmlName) {
-        FXMLUtils loaded = FXMLUtils.loadFXML(fxmlName);
-        Node root = loaded.getRoot();
-        Object controller = loaded.getController();
-
-        if (!(controller instanceof TypingTestPaneController paneController)) {
-            throw new IllegalStateException(fxmlName + " must implement TypingTestPaneController");
-        }
-
-        buttonViews.put(button, root);
-        buttonControllers.put(button, paneController);
-    }
-    /**
-     * Displays the pane associated with the given button.
-     *
-     * @param button The button whose pane should be displayed
-     */
-    private void displayPane(Button button) {
-        if (currentButton != null) {
-            TypingTestPaneController prevController = buttonControllers.get(currentButton);
-            if (prevController != null) prevController.resetPane();
-        }
-
-        contentPane.getChildren().setAll(buttonViews.get(button));
-        buttonControllers.get(button).resetPane();
-        currentButton = button;
+    private void show(ToggleButton tab) {
+        FXMLUtils pane = panes.get(tab);
+        contentPane.getChildren().setAll(pane.getRoot());
+        ((TypingTestPaneController) pane.getController()).resetPane();
     }
 
-    /**
-     * Returns the root UI node for this card.
-     *
-     * @return The root node of this card
-     */
+    @Override
     public Node getView() {
         return rootNode;
     }
-
 }

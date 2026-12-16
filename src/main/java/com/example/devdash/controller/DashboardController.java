@@ -2,163 +2,158 @@ package com.example.devdash.controller;
 
 import com.example.devdash.Main;
 import com.example.devdash.controller.cards.DashboardCard;
-import com.example.devdash.helper.ui.FXMLUtils;
 import com.example.devdash.helper.data.Session;
-import com.example.devdash.helper.ui.Span;
+import com.example.devdash.helper.ui.FXMLUtils;
 import com.example.devdash.helper.ui.Theme;
 import com.example.devdash.model.auth.PreferencesModel;
 import com.example.devdash.model.auth.User;
 import javafx.fxml.FXML;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuButton;
+import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
-import org.kordamp.ikonli.javafx.FontIcon;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.RowConstraints;
+import javafx.scene.layout.VBox;
 
 import java.io.IOException;
-import java.sql.SQLException;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Controller for the Dashboard view.
- * Manages dynamic loading and layout of dashboard cards,
- * user display, and customization of visible cards.
+ * Loads the four panels, lays them out in two rows and lets the user hide any of them.
  *
  * Author: Alexander Sukhin
  * Version: 04/08/2025
  */
 public class DashboardController {
 
-    @FXML private GridPane dashboardGrid;         // The GridPane layout to place dashboard cards in
-    @FXML private Label usernameLabel;            // Label showing the logged-in user's username
-    @FXML private MenuButton customizeMenuButton; // MenuButton for toggling card visibility
-    @FXML private FontIcon themeIcon;
+    /** A panel's menu name, layout file, row, and share of that row's width. */
+    private record Panel(String name, String fxml, int row, double width) {
+    }
 
-    private User user;
-    private PreferencesModel preferencesModel;
-
-    // Map card keys to their corresponding FXML filenames
-    private static final Map<String, String> CARD_FXML_MAP = Map.of(
-            "pomodoro", "pomodoro/PomodoroCard",
-            "todo", "todo/ToDoCard",
-            "typing-test", "typingtest/TypingTestCard",
-            "git-hub", "github/GitHubCard"
-
+    private static final List<Panel> PANELS = List.of(
+            new Panel("Tasks", "todo/ToDoCard", 0, 74),
+            new Panel("Timer", "pomodoro/PomodoroCard", 0, 26),
+            new Panel("Typing test", "typingtest/TypingTestCard", 1, 45),
+            new Panel("GitHub", "github/GitHubCard", 1, 55)
     );
 
-    private final Map<String, DashboardCard> cardNodes = new HashMap<>();
-    private final Map<CheckMenuItem, String> menuItemToCardKey = new HashMap<>();
+    @FXML private VBox dashboardRows;
+    @FXML private Label usernameLabel;
+    @FXML private MenuButton viewMenu;
+    @FXML private Button themeButton;
+
+    private final PreferencesModel preferencesModel = PreferencesModel.getInstance();
+    private final User user = Session.getInstance().getUser();
+    private final List<DashboardCard> cards = new ArrayList<>();
+    private final List<CheckMenuItem> menuItems = new ArrayList<>();
 
     /**
      * Called automatically after the FXML file is loaded.
-     * Loads all dashboard cards, creates toggle menu items
-     * for each card, and initially displays all cards.
      *
      * @throws IOException If loading any FXML file fails
      */
     @FXML
-    public void initialize() throws IOException, SQLException {
-
-        user = Session.getInstance().getUser();
-        preferencesModel = PreferencesModel.getInstance();
-
+    public void initialize() throws IOException {
         usernameLabel.setText(user.getUsername());
+        switchTheme(preferencesModel.getDarkMode(user.getID()));
 
-        // Switches theme to dark if set as user's preferences
-        boolean isDark = preferencesModel.getDarkMode(user.getID());
-        switchTheme(isDark);
+        for (Panel panel : PANELS) {
+            cards.add((DashboardCard) FXMLUtils.loadFXML(panel.fxml()).getController());
 
-        for (Map.Entry<String, String> entry : CARD_FXML_MAP.entrySet()) {
-            // Load FXML and get controller for each card
-            FXMLUtils loaded = FXMLUtils.loadFXML(entry.getValue());
-            Object controller = loaded != null ? loaded.getController() : null;
-
-            if (controller instanceof DashboardCard card) {
-                cardNodes.put(entry.getKey(), card);
-
-                // Create a CheckMenuItem for toggling card
-                CheckMenuItem menuItem = new CheckMenuItem(entry.getKey());
-                menuItem.setSelected(true);
-
-                // When toggled, update the grid layout
-                menuItem.selectedProperty().addListener((obs, oldVal, newVal) -> updateGrid());
-
-                customizeMenuButton.getItems().add(menuItem);
-                menuItemToCardKey.put(menuItem, entry.getKey());
-            }
+            CheckMenuItem menuItem = new CheckMenuItem(panel.name());
+            menuItem.setSelected(true);
+            menuItem.selectedProperty().addListener((obs, oldVal, newVal) -> updateLayout());
+            menuItems.add(menuItem);
         }
-
-        updateGrid();
+        viewMenu.getItems().setAll(menuItems);
+        updateLayout();
     }
 
     /**
-     * Updates the dashboard grid layout based on which cards are toggled on.
-     * Uses the Span utility to determine positioning of each card.
+     * Lays out the visible panels. A panel on its own takes the whole row,
+     * and a row on its own takes the whole window.
      */
-    private void updateGrid() {
-        dashboardGrid.getChildren().clear();
-
-        // Collect alls currently selected cards
-        List<DashboardCard> selectedCards = new ArrayList<>();
-        for (Map.Entry<CheckMenuItem, String> entry : menuItemToCardKey.entrySet()) {
-            if (entry.getKey().isSelected()) {
-                DashboardCard card = cardNodes.get(entry.getValue());
-                if (card != null) selectedCards.add(card);
-            }
+    private void updateLayout() {
+        dashboardRows.getChildren().clear();
+        for (int row = 0; row < 2; row++) {
+            GridPane grid = createRow(row);
+            if (grid.getChildren().isEmpty()) continue;
+            VBox.setVgrow(grid, Priority.ALWAYS);
+            if (!dashboardRows.getChildren().isEmpty()) grid.getStyleClass().add("below");
+            dashboardRows.getChildren().add(grid);
         }
-
-        int numCards = selectedCards.size();
-
-        // Add each selected card to the grid with layout determined by Span
-        for (int i = 0; i < numCards; i++) {
-            DashboardCard card = selectedCards.get(i);
-
-            Span span = Span.forCard(numCards, i);
-            dashboardGrid.add(card.getView(), span.col, span.row, span.colSpan, span.rowSpan);
+        if (dashboardRows.getChildren().isEmpty()) {
+            Label empty = new Label("Every panel is hidden. Choose some from the View menu.");
+            empty.getStyleClass().addAll("dim", "empty");
+            dashboardRows.getChildren().add(empty);
         }
     }
 
+    private GridPane createRow(int row) {
+        GridPane grid = new GridPane();
+        grid.setMinHeight(0);
+        grid.setPrefHeight(100);
+        RowConstraints height = new RowConstraints();
+        height.setPercentHeight(100);
+        grid.getRowConstraints().add(height);
+
+        List<Integer> visible = new ArrayList<>();
+        double total = 0;
+        for (int i = 0; i < PANELS.size(); i++) {
+            if (PANELS.get(i).row() != row || !menuItems.get(i).isSelected()) continue;
+            visible.add(i);
+            total += PANELS.get(i).width();
+        }
+        for (int i : visible) {
+            ColumnConstraints column = new ColumnConstraints();
+            column.setPercentWidth(PANELS.get(i).width() / total * 100);
+            grid.getColumnConstraints().add(column);
+
+            Node view = cards.get(i).getView();
+            view.getStyleClass().remove("divided");
+            if (i != visible.get(0)) view.getStyleClass().add("divided");
+            grid.add(view, grid.getColumnConstraints().size() - 1, 0);
+        }
+        return grid;
+    }
+
     /**
-     * Toggles the user's theme preference between dark and light.
-     * Updates both the preference model and the current view.
+     * Switches between dark and light and saves the choice.
      */
     @FXML
-    public void updateTheme() {
-        int userId = user.getID();
-        boolean isDark = preferencesModel.getDarkMode(userId);
-        boolean newValue = !isDark;
-
-        preferencesModel.updateDarkMode(userId, newValue);
-
-        switchTheme(newValue);
-
+    private void updateTheme() {
+        boolean dark = !preferencesModel.getDarkMode(user.getID());
+        preferencesModel.updateDarkMode(user.getID(), dark);
+        switchTheme(dark);
     }
 
-
-    /**
-     * Applies the selected theme to the application.
-     *
-     * @param isDark True for dark theme, false for light theme
-     */
-    public void switchTheme(boolean isDark) {
-        if (isDark) {
-            Main.changeTheme(Theme.DARK);
-            themeIcon.setIconLiteral("fas-moon");
-        } else {
-            Main.changeTheme(Theme.LIGHT);
-            themeIcon.setIconLiteral("fas-sun");
-        }
+    private void switchTheme(boolean dark) {
+        Main.changeTheme(dark ? Theme.DARK : Theme.LIGHT);
+        themeButton.setText(dark ? "Light theme" : "Dark theme");
     }
 
     /**
-     * Switches the current scene back to the login page.
-     * Clears the session for the current user.
+     * Logs out and goes back to the login page.
      *
      * @throws IOException if loading the LoginPage FXML fails
      */
     @FXML
     private void switchToLogin() throws IOException {
-        Session.getInstance().clear();
         Main.setRoot("main/LoginPage");
+        Main.changeTheme(Theme.LIGHT);
+        Session.getInstance().clear();
+    }
+
+    /**
+     * Stops every panel's timers and background work.
+     */
+    public void close() {
+        cards.forEach(DashboardCard::close);
     }
 }

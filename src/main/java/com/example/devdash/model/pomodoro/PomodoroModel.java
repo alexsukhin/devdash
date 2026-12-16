@@ -16,21 +16,29 @@ public class PomodoroModel {
     private final Connection connection;
 
     public PomodoroModel() {
-        connection = SqliteConnection.Connector();
+        this(SqliteConnection.getConnection());
+    }
+
+    PomodoroModel(Connection connection) {
+        this.connection = connection;
     }
 
     /**
-     * Adds a new Pomodoro session.
+     * Records that a session has started.
+     *
+     * @return The new session's ID
      */
-    public void addSession(int userId, String startTime, String endTime, int duration, boolean completed) {
-        String sql = "INSERT INTO PomodoroSession (userId, startTime, endTime, duration, completed) VALUES (?, ?, ?, ?, ?)";
-        try (PreparedStatement pstmt = connection.prepareStatement(sql)) {
+    public int startSession(int userId, String startTime) {
+        String sql = "INSERT INTO PomodoroSession (userId, startTime, endTime, duration, completed) VALUES (?, ?, ?, 0, 0)";
+        try (PreparedStatement pstmt = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             pstmt.setInt(1, userId);
             pstmt.setString(2, startTime);
-            pstmt.setString(3, endTime);
-            pstmt.setInt(4, duration);
-            pstmt.setBoolean(5, completed);
+            pstmt.setString(3, startTime);
             pstmt.executeUpdate();
+            try (ResultSet keys = pstmt.getGeneratedKeys()) {
+                keys.next();
+                return keys.getInt(1);
+            }
         } catch (SQLException e) {
             throw new RuntimeException("Error adding Pomodoro session", e);
         }
@@ -38,6 +46,8 @@ public class PomodoroModel {
 
     /**
      * Updates an existing Pomodoro session when it ends.
+     *
+     * @param duration Seconds the timer was actually running, without pauses
      */
     public void endSession(int sessionId, String endTime, int duration, boolean completed) {
         String sql = "UPDATE PomodoroSession SET endTime = ?, duration = ?, completed = ? WHERE id = ?";
@@ -53,27 +63,13 @@ public class PomodoroModel {
     }
 
     /**
-     * Returns the last inserted session ID.
-     */
-    public int getLastInsertedId() {
-        String sql = "SELECT last_insert_rowid() as lastId";
-        try (Statement stmt = connection.createStatement();
-             ResultSet rs = stmt.executeQuery(sql)) {
-            if (rs.next()) return rs.getInt("lastId");
-        } catch (SQLException e) {
-            throw new RuntimeException("Error fetching last inserted ID", e);
-        }
-        return -1;
-    }
-
-    /**
      * Gets total duration of sessions today for a given user.
-     * Uses localtime to ensure correct date across midnight.
+     * Start times are already stored in local time, so only "now" is converted.
      */
     public int getTodayTotalDuration(int userId) {
         String sql = "SELECT SUM(duration) AS total_seconds " +
                 "FROM PomodoroSession " +
-                "WHERE userId = ? AND DATE(startTime, 'localtime') = DATE('now', 'localtime')";
+                "WHERE userId = ? AND DATE(startTime) = DATE('now', 'localtime')";
         try (PreparedStatement pstmt = connection.prepareStatement(sql)) {
             pstmt.setInt(1, userId);
             try (ResultSet rs = pstmt.executeQuery()) {

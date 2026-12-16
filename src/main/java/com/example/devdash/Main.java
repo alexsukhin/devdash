@@ -1,5 +1,7 @@
 package com.example.devdash;
 
+import com.example.devdash.controller.DashboardController;
+import com.example.devdash.helper.data.SqliteConnection;
 import com.example.devdash.helper.ui.FXMLUtils;
 import com.example.devdash.helper.ui.Theme;
 import javafx.application.Application;
@@ -8,16 +10,18 @@ import javafx.scene.text.Font;
 import javafx.stage.Stage;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.Objects;
 
 /**
- * Initialises and displays the initial login window.
+ * Initialises and displays the main window.
  *
  * @author Alexander Sukhin
  * @version 04/08/2025
  */
 public class Main extends Application {
     private static Scene scene;
+    private static Object controller;
 
     /**
      * This method is called when the application is launched.
@@ -28,19 +32,34 @@ public class Main extends Application {
      */
     @Override
     public void start(Stage stage) throws IOException {
-
-        FXMLUtils loaded = FXMLUtils.loadFXML("main/LoginPage");
-        scene = new Scene(loaded.getRoot(), 1200, 800);
         stage.setTitle("DevDash");
-        stage.setMinWidth(1200);
-        stage.setMinHeight(800);
-
-        scene.getStylesheets().add(Objects.requireNonNull(Main.class.getResource("/css/style.css")).toExternalForm());
-        scene.getStylesheets().add(Objects.requireNonNull(Main.class.getResource("/css/light-theme.css")).toExternalForm());
-        Font.loadFont(Objects.requireNonNull(Main.class.getResource("/fonts/Poppins-Light.ttf")).toExternalForm(), 12);
-
-        stage.setScene(scene);
+        stage.setMinWidth(980);
+        stage.setMinHeight(680);
+        stage.setScene(createScene(1200, 800));
         stage.show();
+    }
+
+    /**
+     * Creates the scene with the login page in it.
+     */
+    static Scene createScene(double width, double height) throws IOException {
+        try (InputStream font = Main.class.getResourceAsStream("/fonts/JetBrainsMono-Regular.ttf")) {
+            Font.loadFont(font, 12);
+        }
+        FXMLUtils loaded = FXMLUtils.loadFXML("main/LoginPage");
+        controller = loaded.getController();
+        scene = new Scene(loaded.getRoot(), width, height);
+        changeTheme(Theme.LIGHT);
+        return scene;
+    }
+
+    /**
+     * Saves any running timer and closes the database.
+     */
+    @Override
+    public void stop() {
+        closeCurrentView();
+        SqliteConnection.close();
     }
 
     /**
@@ -51,7 +70,14 @@ public class Main extends Application {
      */
     public static void setRoot(String fxml) throws IOException {
         FXMLUtils loaded = FXMLUtils.loadFXML(fxml);
+        closeCurrentView();
+        controller = loaded.getController();
         scene.setRoot(loaded.getRoot());
+    }
+
+    private static void closeCurrentView() {
+        if (controller instanceof DashboardController dashboard) dashboard.close();
+        controller = null;
     }
 
     /**
@@ -60,15 +86,16 @@ public class Main extends Application {
      * @param theme The theme to apply to the current scene
      */
     public static void changeTheme(Theme theme) {
-        scene.getStylesheets().removeIf(s -> s.contains("light-theme.css") || s.contains("dark-theme.css"));
-        scene.getStylesheets().add(
-                Objects.requireNonNull(Main.class.getResource("/css/" + theme.getCssFile())).toExternalForm()
-        );
+        scene.getStylesheets().setAll(stylesheet("style.css"), stylesheet(theme.getCssFile()));
+    }
+
+    private static String stylesheet(String name) {
+        return Objects.requireNonNull(Main.class.getResource("/css/" + name)).toExternalForm();
     }
 
     /**
      * Gets the current primary scene.
-     *`
+     *
      * @return The current JavaFX Scene object
      */
     public static Scene getScene() {

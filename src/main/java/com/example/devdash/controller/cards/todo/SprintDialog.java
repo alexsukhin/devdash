@@ -1,68 +1,69 @@
 package com.example.devdash.controller.cards.todo;
 
-import com.example.devdash.model.todo.Sprint;
+import com.example.devdash.helper.ui.Dialogs;
 import com.example.devdash.model.todo.SprintModel;
 import javafx.event.ActionEvent;
+import javafx.scene.Node;
 import javafx.scene.control.*;
-import javafx.scene.layout.VBox;
+import javafx.scene.layout.GridPane;
 
 import java.time.LocalDate;
 
 /**
- * Utility class for displaying a dialog to create new Sprint objects.
- * If the input is valid, the sprint is added to the database via SprintModel.
+ * Dialog for creating a sprint.
  *
  * Author: Alexander Sukhin
- * Version: 30/08/2025
+ * Version: 31/08/2025
  */
 public class SprintDialog {
 
+    private SprintDialog() {
+    }
+
     /**
-     * Displays a dialog for creating and adding a new {@link Sprint}.
-     *
-     * @param userId    The user's ID
-     * @param sprintModel The SprintModel instance used to update the database
-     * @param onSuccess A callback that will be executed if the sprint is successfully created.
+     * @param userId      User the sprint belongs to
+     * @param sprintModel Model used to save it
+     * @return True if a sprint was created
      */
-    public static void showAddSprintDialog(int userId, SprintModel sprintModel, Runnable onSuccess) {
-        Dialog<Void> dialog = new Dialog<>();
-        dialog.setTitle("Add New Sprint");
+    public static boolean show(int userId, SprintModel sprintModel) {
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.setTitle("New sprint");
+        ButtonType create = new ButtonType("Create", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(create, ButtonType.CANCEL);
 
-        ButtonType addButtonType = new ButtonType("Add", ButtonBar.ButtonData.OK_DONE);
-        dialog.getDialogPane().getButtonTypes().addAll(addButtonType, ButtonType.CANCEL);
+        TextField name = new TextField();
+        DatePicker start = new DatePicker(LocalDate.now());
+        DatePicker end = new DatePicker(LocalDate.now().plusWeeks(2));
+        Label error = new Label();
+        error.getStyleClass().add("important");
 
-        TextField nameField = new TextField();
-        nameField.setPromptText("Sprint name");
+        GridPane grid = new GridPane();
+        grid.getStyleClass().add("form");
+        grid.addRow(0, new Label("Name"), name);
+        grid.addRow(1, new Label("Starts"), start);
+        grid.addRow(2, new Label("Ends"), end);
+        grid.add(error, 1, 3);
+        dialog.getDialogPane().setContent(grid);
+        Dialogs.style(dialog);
 
-        DatePicker startDatePicker = new DatePicker();
-        DatePicker endDatePicker = new DatePicker();
-
-        VBox content = new VBox(10, new Label("Name:"), nameField,
-                new Label("Start Date:"), startDatePicker,
-                new Label("End Date:"), endDatePicker);
-        dialog.getDialogPane().setContent(content);
-
-        Button addButton = (Button) dialog.getDialogPane().lookupButton(addButtonType);
-        addButton.addEventFilter(ActionEvent.ACTION, event -> {
-            String name = nameField.getText().trim();
-            LocalDate start = startDatePicker.getValue();
-            LocalDate end = endDatePicker.getValue();
-            LocalDate today = LocalDate.now();
-
-            if (!name.isBlank() && start != null && end != null
-                    && !end.isBefore(start) && !start.isBefore(today) && !end.isBefore(today)) {
-                sprintModel.addSprint(userId, name, start, end);
-                onSuccess.run();
-            } else {
-                event.consume(); // ❌ prevent dialog from closing
-                Alert alert = new Alert(Alert.AlertType.ERROR);
-                alert.setTitle("Invalid Sprint");
-                alert.setHeaderText("Enter valid sprint details.");
-                alert.setContentText("Name must not be empty. Start and end dates must be today or later, and the end date cannot be before the start date.");
-                alert.showAndWait();
-            }
+        Node createButton = dialog.getDialogPane().lookupButton(create);
+        createButton.addEventFilter(ActionEvent.ACTION, event -> {
+            String problem = problem(name.getText(), start.getValue(), end.getValue());
+            if (problem == null) return;
+            error.setText(problem);
+            event.consume(); // keeps the dialog open
         });
+        dialog.setOnShown(e -> name.requestFocus());
 
-        dialog.showAndWait();
+        return dialog.showAndWait().orElse(ButtonType.CANCEL) == create
+                && sprintModel.addSprint(userId, name.getText().trim(), start.getValue(), end.getValue());
+    }
+
+    private static String problem(String name, LocalDate start, LocalDate end) {
+        if (name.isBlank()) return "Give the sprint a name.";
+        if (start == null || end == null) return "Choose a start and an end date.";
+        if (start.isBefore(LocalDate.now())) return "The sprint can't start in the past.";
+        if (end.isBefore(start)) return "The sprint can't end before it starts.";
+        return null;
     }
 }

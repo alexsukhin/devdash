@@ -9,178 +9,76 @@ import java.time.ZoneId;
 import java.util.*;
 
 /**
- * Service class responsible for communicating with the GitHub API.
- * Provides functionality to fetch commits, repositories,
- * and commit statistics for a user.
+ * Reads repositories and commits from GitHub.
+ * Every method, including the constructor, uses the network, so call them off the UI thread.
  *
  * Author: Alexander Sukhin
- * Version: 24/08/2025
+ * Version: 04/08/2025
  */
 public class GitHubService {
 
-    private final GitHub github;
-    private final String ghUsername;
+    private static final int MAX_COMMITS = 5000;
+
+    private final GHMyself account;
+    private final Map<String, GHRepository> repositories;
 
     /**
-     * Constructor that sets up the GitHub API client.
-     * If a Personal Access Token (PAT) is provided, it authenticates with it.
+     * Connects with a personal access token.
      *
-     * @param accessToken GitHub Personal Access Token (PAT), can be null for anonymous access.
-     * @throws IOException If authentication or connection to GitHub fails.
+     * @throws IOException If GitHub cannot be reached or rejects the token
      */
     public GitHubService(String accessToken) throws IOException {
-        if (accessToken != null && !accessToken.isBlank()) {
-            github = GitHub.connectUsingOAuth(accessToken);
-            ghUsername = github.getMyself().getLogin();
-        }  else {
-            this.github = GitHub.connectAnonymously();
-            this.ghUsername = null; // anonymous mode
+        account = GitHub.connectUsingOAuth(accessToken).getMyself();
+        repositories = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        for (GHRepository repository : account.getAllRepositories().values()) {
+            repositories.put(repository.getFullName(), repository);
         }
     }
 
+    public String getUsername() {
+        return account.getLogin();
+    }
+
+    public List<String> getRepositoryNames() {
+        return List.copyOf(repositories.keySet());
+    }
 
     /**
-     * Internal method to fetch  GH commits from GitHub repositories
-     * Commits are filtered by date range and limited by limit.
+     * Reads commits from one repository or all of them.
+     * An empty or forbidden repository is skipped and counted, not treated as a failure.
      *
-     * @param repoFullName Repo full name user/repo
-     * @param start        Start date. Can be null
-     * @param end          End date. Can be null
-     * @param limit        Maximum number of commits to fetch.
-     * @return List of GHCommit objects.
-     * @throws IOException If repository access fails.
+     * @param repository Full name, or null for every repository
+     * @param start      First day to include
+     * @param end        Last day to include
+     * @throws IOException If nothing at all could be read
      */
-    private List<GHCommit> retrieveCommits(String repoFullName,
-                                           LocalDate start,
-                                           LocalDate end, int limit) throws IOException {
-        Collection<GHRepository> repos = (repoFullName == null || repoFullName.isBlank())
-                ? getRepositories().values()
-                : Collections.singletonList(github.getRepository(repoFullName));
+    public CommitHistory fetchCommits(String repository, LocalDate start, LocalDate end) throws IOException {
+        Collection<GHRepository> wanted = repository == null
+                ? repositories.values() : List.of(repositories.get(repository));
+        List<Commit> commits = new ArrayList<>();
+        int failed = 0;
+        Exception lastFailure = null;
 
-
-        List<GHCommit> results = new ArrayList<>();
-        for (GHRepository repo : repos) {
-            for (GHCommit c : repo.listCommits()) {
-                if (results.size() >= limit) break;
-
-                try {
-                    LocalDate date = toLocalDate(c);
-
-                    boolean inRange = (start == null || !date.isBefore(start))
-                            && (end == null || !date.isAfter(end));
-
-                    if (inRange) results.add(c);
-                } catch (IOException e) {
-                    e.printStackTrace();
+        for (GHRepository repo : wanted) {
+            if (Thread.currentThread().isInterrupted() || commits.size() >= MAX_COMMITS) break;
+            if (repo.getSize() == 0) continue; // GitHub answers with an error for an empty repository
+            try {
+                PagedIterable<GHCommit> found = repo.queryCommits().since(startOf(start)).until(startOf(end.plusDays(1))).pageSize(100).list();
+                for (GHCommit commit : found) {
+                    if (commits.size() >= MAX_COMMITS) break;
+                    commits.add(new Commit(repo.getFullName(), commit.getCommitShortInfo().getMessage(),
+                            LocalDateTime.ofInstant(commit.getCommitDate().toInstant(), ZoneId.systemDefault())));
                 }
+            } catch (IOException | GHException e) {
+                failed++;
+                lastFailure = e;
             }
         }
-        return results;
+        if (failed > 0 && failed == wanted.size()) throw new IOException("No repository could be read", lastFailure);
+        return new CommitHistory(commits, failed);
     }
 
-    /**
-     * Converts GHCommit objects into Commit objects
-     *
-     * @param commits List of GHCommit objects.
-     * @return List of Commit objects.
-     */
-    private List<Commit> toCommits(List<GHCommit> commits) {
-        List<Commit> results = new ArrayList<>();
-        for (GHCommit c : commits) {
-            try {
-                results.add(new Commit(
-                        c.getSHA1(),
-                        c.getCommitShortInfo().getMessage(),
-                        c.getHtmlUrl().toString(),
-                        LocalDateTime.ofInstant(c.getCommitDate().toInstant(), ZoneId.systemDefault())
-                ));
-            } catch (IOException e) {
-                e.printStackTrace();
-            }
-        }
-        return results;
-    }
-
-    /**
-     * Aggregates GHCommit objects into daily commit counts.
-     *
-     * @param commits List of GHCommit objects
-     * @return Map of commit counts per LocalDate
-     */
-    private Map<LocalDate, Integer> toDailyCounts(List<GHCommit> commits) {
-        Map<LocalDate, Integer> counts = new HashMap<>();
-        for (GHCommit c : commits) {
-            try {
-                LocalDate date = toLocalDate(c);
-                counts.put(date, counts.getOrDefault(date, 0) + 1);
-            } catch (IOException e) {
-                e.printStackTrace();
-            }
-        }
-        return counts;
-    }
-
-
-    /**
-     * Fetches detailed commits
-     *
-     * @param repoFullName Repo full name user/repo. Can be null
-     * @param start        Start date. Can be null
-     * @param end          End date. Can be null
-     * @param limit        Maximum number of commits to fetch.
-     * @return List of Commit objects.
-     * @throws IOException If GitHub API access fails.
-     */
-    public List<Commit> fetchCommits(String repoFullName, LocalDate start, LocalDate end, int limit) throws IOException {
-        return toCommits(retrieveCommits(repoFullName, start, end, limit));
-    }
-
-
-    /**
-     * Fetches aggregated daily commit counts
-     *
-     * @param repoFullName Repo full name user/repo. Can be null
-     * @param start        Start date. Can be null
-     * @param end          End date. Can be null
-     * @param limit        Maximum number of commits to fetch.
-     * @return List of Commit objects.
-     * @throws IOException If GitHub API access fails.
-     */
-    public Map<LocalDate, Integer> fetchDailyCommitCounts(String repoFullName, LocalDate start, LocalDate end, int limit) throws IOException {
-        return toDailyCounts(retrieveCommits(repoFullName, start, end, limit));
-    }
-
-
-    /**
-     * Converts a GHCommit into a LocalDate.
-     *
-     * @param commit GitHub commit
-     * @return Commit date
-     * @throws IOException If commit metadata cannot be accessed
-     */
-    private LocalDate toLocalDate(GHCommit commit) throws IOException {
-        return commit.getCommitDate()
-                .toInstant()
-                .atZone(ZoneId.systemDefault())
-                .toLocalDate();
-    }
-
-    /**
-     * @return The user's GitHub username
-     */
-    public String getGhUsername() {
-        return ghUsername;
-    }
-
-
-    /**
-     * Fetches all repositories accessible to the authenticated user.
-     *
-     * @return Map of repository names to GHRepository objects
-     * @throws IOException If repository access fails.
-     */
-    public Map<String, GHRepository> getRepositories() throws IOException {
-        if (github == null) return Collections.emptyMap();
-        return github.getMyself().getAllRepositories();
+    private static Date startOf(LocalDate day) {
+        return Date.from(day.atStartOfDay(ZoneId.systemDefault()).toInstant());
     }
 }

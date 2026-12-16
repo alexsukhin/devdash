@@ -1,169 +1,131 @@
 package com.example.devdash.controller.cards.typingtest;
 
 import com.example.devdash.helper.data.Session;
-import com.example.devdash.helper.ui.Cursor;
 import com.example.devdash.model.auth.PreferencesModel;
 import com.example.devdash.model.typingtest.TypingTest;
 import com.example.devdash.model.typingtest.TypingTestModel;
 import com.example.devdash.model.typingtest.Word;
 import javafx.fxml.FXML;
-import javafx.scene.Node;
 import javafx.scene.control.Label;
-import javafx.scene.layout.Region;
+import javafx.scene.input.KeyCode;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
 import javafx.scene.text.TextFlow;
 
-import java.sql.SQLException;
 import java.time.format.DateTimeFormatter;
 
 /**
- * Controller for the Typing Test card in the dashboard.
+ * Controller for the typing test itself.
  *
  * Author: Alexander Sukhin
- * Version: 28/08/2025
+ * Version: 18/08/2025
  */
 public class TypingTestController implements TypingTestPaneController {
 
+    private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
     @FXML private VBox rootNode;
+    @FXML private TestOptions options;
     @FXML private TextFlow textFlow;
-    @FXML private Label focusLabel;
-    @FXML private Label speed;
-    @FXML private Label time;
-    @FXML private Label accuracy;
+    @FXML private Label status;
     @FXML private Label streakLabel;
 
-
-    private TypingTest test;
-    private Cursor cursor;
-
+    private final TypingTest test = new TypingTest();
     private final TypingTestModel model = new TypingTestModel();
     private final PreferencesModel prefs = PreferencesModel.getInstance();
     private final int userId = Session.getInstance().getUserId();
-    private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
-    /**
-     * Called automatically after the FXML file is loaded.
-     * Sets up the test, cursor, and all input listeners.
-     */
     @FXML
-    public void initialize() throws SQLException {
-        test = new TypingTest();
-        cursor = new Cursor();
+    public void initialize() {
+        options.set(prefs.getTestLength(userId), prefs.getPunctuation(userId));
+        options.setOnChange(() -> {
+            prefs.updateTestLength(userId, options.getLength());
+            prefs.updatePunctuation(userId, options.hasPunctuation());
+            restart();
+        });
 
         model.updateStreak(userId, false);
-        streakLabel.setText(String.valueOf(model.getUserStreak(userId)));
+        showStreak();
 
-        setupFocusListener();
-        setupMouseClickListener();
-        setupKeyListener();
-
-        test.reset(prefs.getTestLength(userId), prefs.getPunctuationBool(userId));
-        updateDisplay();
-    }
-
-    /**
-     * Updates the focus label based on whether the card is focused or not.
-     * If the test is finished, focus changes do not affect the label.
-     */
-    private void setupFocusListener() {
-        rootNode.focusedProperty().addListener((obs, oldVal, newVal) -> {
-            if (test.isFinished()) return;
-            focusLabel.setText(newVal ? "Start typing..." : "Click here to start typing!");
-        });
-    }
-
-    /**
-     * Ensures clicking anywhere on the root node will request focus,
-     * so the user can start typing.
-     */
-    private void setupMouseClickListener() {
+        rootNode.focusedProperty().addListener((obs, old, focused) -> updateDisplay());
         rootNode.setOnMouseClicked(event -> rootNode.requestFocus());
-    }
-
-    /**
-     * Handles key typed events.
-     */
-    private void setupKeyListener() {
+        rootNode.setOnKeyPressed(event -> {
+            if (event.getCode() == KeyCode.ESCAPE) restart();
+        });
         rootNode.setOnKeyTyped(event -> {
             String character = event.getCharacter();
+            boolean shortcut = event.isShortcutDown() && !event.isAltDown(); // AltGr reports Ctrl and Alt together
+            if (event.getTarget() != rootNode || character.length() != 1 || shortcut || test.isFinished()) return;
+            event.consume();
 
-            // Returns if multi-character inputs or finished test
-            if (character.length() != 1 || test.isFinished()) return;
-
-            // Update the model
             test.typeChar(character.charAt(0));
-
-            // Refresh the visual display
+            if (test.isFinished()) save();
             updateDisplay();
-
-            if (test.isFinished()) endTest();
         });
     }
 
     /**
-     * Updates the TextFlow display with all words and spaces.
-     * Highlights typed letters, errors, and shows the caret at the current word.
+     * Rebuilds the text. The next letter to type is underlined while the pane has focus.
      */
     private void updateDisplay() {
         textFlow.getChildren().clear();
         Word[] words = test.getWords();
-        int currentIndex = test.getCurrentWordIndex();
-        Region cursorNode = cursor.getNode();
+        if (words == null) return;
 
-        for (int i = 0; i < words.length; i++) {
-            Word word = words[i];
-            boolean showCaret = i == currentIndex;
-            for (Node n : word.getStyledText(showCaret, cursorNode)) textFlow.getChildren().add(n);
-
-            textFlow.getChildren().add(createSpace());
+        int current = test.getCurrentWordIndex();
+        boolean active = rootNode.isFocused() && !test.isFinished();
+        for (int w = 0; w < words.length; w++) {
+            String target = words[w].getTarget();
+            String typed = words[w].getTyped();
+            int length = Math.max(target.length(), typed.length());
+            for (int i = 0; i < length; i++) {
+                char letter = i < target.length() ? target.charAt(i) : typed.charAt(i);
+                boolean isTyped = i < typed.length();
+                boolean right = isTyped && i < target.length() && typed.charAt(i) == target.charAt(i);
+                String style = right ? "typed-right" : isTyped || w < current ? "typed-wrong" : "untyped";
+                addLetter(letter, style, active && w == current && i == typed.length());
+            }
+            if (w < words.length - 1) addLetter(' ', "untyped", active && w == current && typed.length() >= target.length());
         }
+        status.setText(statusText());
     }
 
-    /**
-     * Creates a Text node representing a space character.
-     *
-     * @return A Text node containing a single space
-     */
-    private Text createSpace() {
-        Text space = new Text(" ");
-        space.setStyle("-fx-font-size: 20px;");
-        return space;
+    private void addLetter(char letter, String style, boolean isNext) {
+        Text text = new Text(String.valueOf(letter));
+        text.getStyleClass().addAll("typing", style);
+        if (isNext) text.getStyleClass().add("next");
+        textFlow.getChildren().add(text);
     }
 
+    private String statusText() {
+        if (test.isFinished()) {
+            return String.format("%.0f wpm, %.0f%% of words right, %.1f seconds. Press Esc for another.",
+                    test.getWPM(), test.getAccuracyPercent(), test.getElapsedSeconds());
+        }
+        if (!rootNode.isFocused()) return "Click the text to type.";
+        return test.getStartTime() == null ? "Start typing." : "Press Esc to start again.";
+    }
 
-    /**
-     * Handles end-of-test logic:
-     * Updates speed, time, and accuracy labels,
-     * and changes focusLabel to indicate the test has finished.
-     */
-    private void endTest() {
-        speed.setText(String.format("WPM: %.1f", test.getWPM()));
-        time.setText(String.format("Time: %.2f seconds", test.getElapsedSeconds()));
-        accuracy.setText(String.format("Accuracy: %.0f%%", test.getAccuracyPercent()));
-        focusLabel.setText("Finished! Press reset to try again");
-        model.addSession(userId, prefs.getTestLength(userId), prefs.getPunctuationBool(userId), test.getStartTime().format(FORMATTER), test.getEndTime().format(FORMATTER), test.getWPM(), test.getAccuracyPercent());
-
+    private void save() {
+        model.addSession(userId, test.getWords().length, test.hasPunctuation(), test.getStartTime().format(FORMATTER),
+                test.getEndTime().format(FORMATTER), test.getWPM(), test.getAccuracyPercent());
         model.updateStreak(userId, true);
-        streakLabel.setText(String.valueOf(model.getUserStreak(Session.getInstance().getUserId())));
+        showStreak();
     }
 
-    /**
-     * Resets the typing test to the initial state:
-     * clears the typed words, resets metrics, and updates the display.
-     */
-    @FXML
-    public void resetPane() {
-        test.reset(prefs.getTestLength(userId), prefs.getPunctuationBool(userId));
-        updateDisplay();
+    private void showStreak() {
+        int streak = model.getUserStreak(userId);
+        streakLabel.setText(streak == 0 ? "" : streak + " day streak");
+    }
 
-        speed.setText("WPM:");
-        time.setText("Time:");
-        accuracy.setText("Accuracy:");
-        focusLabel.setText("Start typing...");
+    private void restart() {
+        resetPane();
         rootNode.requestFocus();
     }
 
-
-
+    @Override
+    public void resetPane() {
+        test.reset(options.getLength(), options.hasPunctuation());
+        updateDisplay();
+    }
 }

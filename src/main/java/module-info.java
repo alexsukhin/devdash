@@ -23,17 +23,10 @@ module com.example.devdash {
     exports com.example.devdash.controller.cards.typingtest;
     opens com.example.devdash.controller.cards.typingtest to javafx.fxml;
     exports com.example.devdash.model.auth;
-    opens com.example.devdash.model.auth to javafx.fxml;
     exports com.example.devdash.model.github;
-    opens com.example.devdash.model.github to javafx.fxml;
     exports com.example.devdash.model.pomodoro;
-    opens com.example.devdash.model.pomodoro to javafx.fxml;
     exports com.example.devdash.model.todo;
-    opens com.example.devdash.model.todo to javafx.fxml;
     exports com.example.devdash.model.typingtest;
-    opens com.example.devdash.model.typingtest to javafx.fxml;
     exports com.example.devdash.helper.ui;
-    opens com.example.devdash.helper.ui to javafx.fxml;
     exports com.example.devdash.helper.data;
-    opens com.example.devdash.helper.data to javafx.fxml;
 }

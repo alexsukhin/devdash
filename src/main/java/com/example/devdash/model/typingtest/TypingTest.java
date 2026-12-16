@@ -2,8 +2,6 @@ package com.example.devdash.model.typingtest;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
 import java.util.Random;
 
 
@@ -46,26 +44,15 @@ public class TypingTest {
             "when","where","after","before","unless","yet","as","though","once","until"
     };
 
-    private static final String[] DEFAULT_WORD_POOL = {
-            "ability","absence","academic","accepted","accident","activity","actually","addition","address",
-            "advance","advice","agreement","almost","already","analysis","annual","answer","anybody","apparent",
-            "approach","approval","argument","article","artist","assume","attention","average","balance","behavior"
-    };
-
     private static final String[] PUNCTUATION_POOL = {
             ".", "!", "?", ",", ";", ":", "-", "..."
     };
     private static final double PUNCTUATION_PROB = 0.2;
     private final Random rand = new Random();
+    private boolean punctuation;
 
     /**
-     * Constructs a new TypingTest.
-     */
-    public TypingTest() {
-    }
-
-    /**
-     * Randomly generates words for the test from the default word pool.
+     * Randomly generates words for the test.
      *
      * @param numberOfWords Number of words to generate
      */
@@ -80,13 +67,13 @@ public class TypingTest {
                 String word;
 
                 if (i == 0) {
-                    word = getRandomWord("noun");
+                    word = pick(NOUNS);
                 } else if (i % 3 == 1) {
-                    word = getRandomWord("verb");
+                    word = pick(VERBS);
                 } else if (i % 3 == 2) {
-                    word = getRandomWord("adjective");
+                    word = pick(ADJECTIVES);
                 } else {
-                    word = getRandomWord("conjunction");
+                    word = pick(CONJUNCTIONS);
                 }
 
                 if (punctuation && i == 0) word = Character.toUpperCase(word.charAt(0)) + word.substring(1);
@@ -100,7 +87,7 @@ public class TypingTest {
 
             if (punctuation && wordIndex > 0) {
                 Word lastWord = words[wordIndex - 1];
-                String lastText = lastWord.getTarget(); // assuming getter
+                String lastText = lastWord.getTarget();
                 if (!lastText.matches(".*[.!?]$")) {
                     lastText += PUNCTUATION_POOL[rand.nextInt(3)]; // only . ! ? for sentence end
                     words[wordIndex - 1] = new Word(lastText);
@@ -110,41 +97,46 @@ public class TypingTest {
     }
 
 
-    /**
-     * Example of getting a random word from category
-     */
-    private String getRandomWord(String category) {
-        return switch (category) {
-            case "noun" -> NOUNS[rand.nextInt(NOUNS.length)];
-            case "verb" -> VERBS[rand.nextInt(VERBS.length)];
-            case "adjective" -> ADJECTIVES[rand.nextInt(ADJECTIVES.length)];
-            case "conjunction" -> CONJUNCTIONS[rand.nextInt(CONJUNCTIONS.length)];
-            default -> DEFAULT_WORD_POOL[rand.nextInt(DEFAULT_WORD_POOL.length)];
-        };
+    private String pick(String[] pool) {
+        return pool[rand.nextInt(pool.length)];
     }
 
     /**
      * Processes a typed character.
-     * Space moves to the next word,
+     * Space moves to the next word once something has been typed,
      * Backspace removes the last typed character,
+     * Other control characters (Enter, Tab, Escape) are ignored,
      * Other characters are appended to the current word.
+     * The test ends when the last word is correct or is followed by a space.
      *
      * @param c The character typed by the user
      */
     public void typeChar(char c) {
-        if (finished) return;
-        if (startTime == null) startTime = LocalDateTime.now();
+        if (finished || (Character.isISOControl(c) && c != '\b')) return;
 
         Word currentWord = getCurrentWord();
+        if (startTime == null) {
+            if (c == ' ' || c == '\b') return;
+            startTime = LocalDateTime.now();
+        }
 
         switch (c) {
             case ' ' -> {
+                if (currentWord.getTyped().isEmpty()) return;
                 currentWordIndex++;
-                if (currentWordIndex >= words.length) finished = true;
+                if (currentWordIndex >= words.length) finish();
             }
             case '\b' -> currentWord.removeChar();
-            default -> currentWord.appendChar(c);
+            default -> {
+                currentWord.appendChar(c);
+                if (currentWordIndex == words.length - 1 && currentWord.isCorrect()) finish();
+            }
         }
+    }
+
+    private void finish() {
+        finished = true;
+        endTime = LocalDateTime.now();
     }
 
     /**
@@ -184,6 +176,13 @@ public class TypingTest {
         return finished;
     }
 
+    /**
+     * @return Whether this test was generated with punctuation
+     */
+    public boolean hasPunctuation() {
+        return punctuation;
+    }
+
     public LocalDateTime getStartTime() {
         return startTime;
     }
@@ -200,8 +199,8 @@ public class TypingTest {
      */
     public double getElapsedSeconds() {
         if (startTime == null) return 0;
-        endTime = (finished && endTime != null) ? endTime : LocalDateTime.now();
-        return Duration.between(startTime, endTime).toMillis() / 1000.0;
+        LocalDateTime until = finished ? endTime : LocalDateTime.now();
+        return Duration.between(startTime, until).toMillis() / 1000.0;
     }
 
     /**
@@ -250,6 +249,7 @@ public class TypingTest {
      * Re-generates words, resets indices, timers, and finished flag.
      */
     public void reset(int numberOfWords, boolean punctuation) {
+        this.punctuation = punctuation;
         generateWords(numberOfWords, punctuation);
         currentWordIndex = 0;
         startTime = null;

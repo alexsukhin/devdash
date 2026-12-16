@@ -4,7 +4,6 @@ import com.example.devdash.helper.data.SqliteConnection;
 
 import java.sql.*;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -17,13 +16,17 @@ import java.util.List;
  */
 public class TypingTestModel {
 
-    Connection connection;
+    private final Connection connection;
 
     /**
      * Constructor to initialize the TypingTestModel with a database connection.
      */
     public TypingTestModel() {
-        connection = SqliteConnection.Connector();
+        this(SqliteConnection.getConnection());
+    }
+
+    TypingTestModel(Connection connection) {
+        this.connection = connection;
     }
 
     /**
@@ -53,7 +56,7 @@ public class TypingTestModel {
             stmt.setDouble(6, wpm);
             stmt.setDouble(7, accuracy);
 
-            int affectedRows = stmt.executeUpdate();
+            stmt.executeUpdate();
         } catch (SQLException e) {
             e.printStackTrace();
         }
@@ -75,23 +78,11 @@ public class TypingTestModel {
         ORDER BY ts.startTime DESC
         """;
         List<TypingSession> sessions = new ArrayList<>();
-        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
         try (PreparedStatement stmt = connection.prepareStatement(sql)) {
             stmt.setInt(1, userId);
-            ResultSet rs = stmt.executeQuery();
-
-            while (rs.next()) {
-                int id = rs.getInt("id");
-                int testLength = rs.getInt("testLength");
-                boolean punctuation = rs.getBoolean("punctuation");
-                String startTime = rs.getString("startTime");
-                String endTime = rs.getString("endTime");
-                double wpm = rs.getDouble("wpm");
-                double accuracy = rs.getDouble("accuracy");
-
-                sessions.add(new TypingSession(id, userId, testLength, punctuation, startTime, endTime, wpm, accuracy));
-            }
+            ResultSet rs = stmt.executeQuery(); // closed with its statement
+            while (rs.next()) sessions.add(toSession(rs));
         } catch (SQLException e) {
             e.printStackTrace();
         }
@@ -129,19 +120,8 @@ public class TypingTestModel {
             stmt.setInt(3, testLength);
             stmt.setBoolean(4, punctuation);
 
-            ResultSet rs = stmt.executeQuery();
-            while (rs.next()) {
-                int id = rs.getInt("id");
-                int userId = rs.getInt("userId");
-                int length = rs.getInt("testLength");
-                boolean hasPunctuation = rs.getBoolean("punctuation");
-                String startTime = rs.getString("startTime");
-                String endTime = rs.getString("endTime");
-                double wpm = rs.getDouble("wpm");
-                double accuracy = rs.getDouble("accuracy");
-
-                sessions.add(new TypingSession(id, userId, length, hasPunctuation, startTime, endTime, wpm, accuracy));
-            }
+            ResultSet rs = stmt.executeQuery(); // closed with its statement
+            while (rs.next()) sessions.add(toSession(rs));
         } catch (SQLException e) {
             e.printStackTrace();
         }
@@ -179,15 +159,14 @@ public class TypingTestModel {
      * @param afterAddSession Whether called after adding a session (vs. initialisation)
      * @return The updated streak value
      */
-    private int calculateNewStreak(int currentStreak, int sessionsToday, boolean hadYesterday, boolean afterAddSession) {
+    static int calculateNewStreak(int currentStreak, int sessionsToday, boolean hadYesterday, boolean afterAddSession) {
         if (afterAddSession) {
             if (sessionsToday == 1 && hadYesterday) return currentStreak + 1;
             if (sessionsToday == 1) return 1;
             return currentStreak;
         } else {
             if (sessionsToday > 0) return hadYesterday ? currentStreak : 1;
-            if (hadYesterday) return 1;
-            return 0;
+            return hadYesterday ? currentStreak : 0; // today's test can still extend it
         }
     }
 
@@ -269,5 +248,16 @@ public class TypingTestModel {
         }
     }
 
-
+    private static TypingSession toSession(ResultSet row) throws SQLException {
+        return new TypingSession(
+                row.getInt("id"),
+                row.getInt("userId"),
+                row.getInt("testLength"),
+                row.getBoolean("punctuation"),
+                row.getString("startTime"),
+                row.getString("endTime"),
+                row.getDouble("wpm"),
+                row.getDouble("accuracy")
+        );
+    }
 }

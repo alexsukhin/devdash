@@ -24,7 +24,11 @@ public class SprintModel {
      * Constructor to initialize the task model connection.
      */
     public SprintModel() {
-        connection = SqliteConnection.Connector();
+        this(SqliteConnection.getConnection());
+    }
+
+    SprintModel(Connection connection) {
+        this.connection = connection;
     }
 
 
@@ -59,18 +63,18 @@ public class SprintModel {
      */
     public List<Sprint> getSprintsForUser(int userId) {
         List<Sprint> sprints = new ArrayList<>();
-        String sql = "SELECT * FROM Sprint WHERE userId = ?";
+        String sql = "SELECT * FROM Sprint WHERE userId = ? ORDER BY startDate, id";
         try (PreparedStatement stmt = connection.prepareStatement(sql)) {
             stmt.setInt(1, userId);
-            ResultSet rs = stmt.executeQuery();
-            while (rs.next()) {
-                sprints.add(new Sprint(
-                        rs.getInt("id"),
-                        rs.getInt("userId"),
-                        rs.getString("name"),
-                        LocalDate.parse(rs.getString("startDate")),
-                        LocalDate.parse(rs.getString("endDate"))
-                ));
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    sprints.add(new Sprint(
+                            rs.getInt("id"),
+                            rs.getString("name"),
+                            LocalDate.parse(rs.getString("startDate")),
+                            LocalDate.parse(rs.getString("endDate"))
+                    ));
+                }
             }
         } catch (SQLException e) {
             e.printStackTrace();
@@ -79,18 +83,39 @@ public class SprintModel {
     }
 
     /**
-     * Deletes a sprint from the database.
+     * Finishes a sprint: done tasks are deleted, the rest go back to the backlog.
+     * Everything happens in one transaction, so a failure cannot leave tasks
+     * pointing at a sprint that no longer exists.
      *
-     * @param sprintId the ID of the sprint to delete
-     * @return True if the sprint was successfully deleted, false otherwise
+     * @param sprintId the ID of the sprint to finish
+     * @return True if the sprint was finished, false otherwise
      */
-    public boolean deleteSprint(int sprintId) {
-        try (PreparedStatement stmt = connection.prepareStatement("DELETE FROM Sprint WHERE id = ?")) {
-            stmt.setInt(1, sprintId);
-            return stmt.executeUpdate() > 0;
+    public boolean finishSprint(int sprintId) {
+        try {
+            connection.setAutoCommit(false);
+            try {
+                run("DELETE FROM Task WHERE sprintId = ? AND status = 'DONE'", sprintId);
+                run("UPDATE Task SET sprintId = NULL, status = 'BACKLOG', "
+                        + "updatedAt = datetime('now','localtime') WHERE sprintId = ?", sprintId);
+                boolean deleted = run("DELETE FROM Sprint WHERE id = ?", sprintId) > 0;
+                connection.commit();
+                return deleted;
+            } catch (SQLException e) {
+                connection.rollback();
+                throw e;
+            } finally {
+                connection.setAutoCommit(true);
+            }
         } catch (SQLException e) {
             e.printStackTrace();
             return false;
+        }
+    }
+
+    private int run(String sql, int sprintId) throws SQLException {
+        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
+            stmt.setInt(1, sprintId);
+            return stmt.executeUpdate();
         }
     }
 }

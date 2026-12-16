@@ -4,14 +4,13 @@ import com.example.devdash.Main;
 import com.example.devdash.helper.data.Session;
 import com.example.devdash.model.auth.LoginModel;
 import com.example.devdash.model.auth.User;
-
 import javafx.fxml.FXML;
-import javafx.fxml.FXMLLoader;
-import javafx.scene.Parent;
 import javafx.scene.control.Label;
+import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
 
 import java.io.IOException;
+import java.sql.SQLException;
 
 /**
  * Controller for the signup view.
@@ -22,84 +21,46 @@ import java.io.IOException;
  */
 public class SignupController {
 
-    // Singleton instance of LoginModel that handles authentication and DB connection
     private final LoginModel loginModel = LoginModel.getInstance();
 
-    @FXML private Label isConnected;
+    @FXML private Label status;
     @FXML private TextField txtUsername;
     @FXML private TextField txtFirstName;
     @FXML private TextField txtLastName;
-    @FXML private TextField txtPassword;
+    @FXML private PasswordField txtPassword;
 
-    /**
-     * Called automatically after the FXML file is loaded.
-     * Used to check and display the database connection status.
-     */
     @FXML
     public void initialize() {
-        if (loginModel.isDbConnected()) {
-            isConnected.setText("Connected");
-        } else {
-            isConnected.setText("Not Connected");
-        }
+        if (!loginModel.isDbConnected()) status.setText("The database could not be opened.");
     }
 
     /**
-     * Handles the signup button click.
-     * Validates signup, performs signup check, and loads the dashboard if successful.
+     * Validates input, creates the account, and loads the dashboard.
      */
     @FXML
-    public void signup() {
+    private void signup() {
+        if (!loginModel.isDbConnected()) return;
         try {
-
-            // Check that all input fields are filled in
-            if (txtUsername.getText().isEmpty() || txtFirstName.getText().isEmpty() || txtLastName.getText().isEmpty() ||txtPassword.getText().isEmpty()) {
-                isConnected.setText("Please fill in all fields.");
+            if (!txtUsername.getText().isBlank() && loginModel.doesUserExist(txtUsername.getText())) {
+                status.setText("That username is taken.");
                 return;
             }
-
-            // Prevent duplicate usernames
-            if (loginModel.doesUserExist(txtUsername.getText())) {
-                isConnected.setText("Username already exists.");
+            User user = loginModel.signup(txtUsername.getText(), txtFirstName.getText(),
+                    txtLastName.getText(), txtPassword.getText());
+            if (user == null) {
+                status.setText("Fill in every field.");
                 return;
             }
-
-            User user = loginModel.isSignup(txtUsername.getText(), txtFirstName.getText(), txtLastName.getText(), txtPassword.getText());
-
-            if (user != null) {
-                // Successful signup: load dashboard
-                Session.getInstance().setUser(user);
-
-                // Create login stats
-                loginModel.createPreferences(user.getID());
-
-                FXMLLoader loader = new FXMLLoader(Main.class.getResource("fxml/main/Dashboard.fxml"));
-                Parent root = loader.load();
-
-                Main.getScene().setRoot(root);
-            } else {
-                // Failed signup: inform user
-                isConnected.setText("Signup failed. Try again.");
-            }
-
-        } catch (IOException e) {
-            isConnected.setText("Error loading dashboard.");
-            e.printStackTrace();
-        } catch (Exception e) {
-            isConnected.setText("Unexpected error occurred.");
+            Session.getInstance().setUser(user);
+            Main.setRoot("main/Dashboard");
+        } catch (SQLException | IOException e) {
+            status.setText("Something went wrong while creating the account.");
             e.printStackTrace();
         }
     }
 
-    /**
-     * Switches the scene to the signup page.
-     * Called when the user clicks on "Sign up" link or button.
-     *
-     * @throws IOException If loading the FXML fails.
-     */
     @FXML
-    public void switchToLogin() throws IOException {
+    private void switchToLogin() throws IOException {
         Main.setRoot("main/LoginPage");
     }
-
 }

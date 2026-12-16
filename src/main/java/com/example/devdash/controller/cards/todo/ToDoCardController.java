@@ -2,240 +2,220 @@ package com.example.devdash.controller.cards.todo;
 
 import com.example.devdash.controller.cards.DashboardCard;
 import com.example.devdash.helper.data.Session;
-import com.example.devdash.model.todo.Sprint;
-import com.example.devdash.model.todo.SprintModel;
-import com.example.devdash.model.todo.Task;
-import com.example.devdash.model.todo.TaskModel;
-import com.example.devdash.model.auth.User;
+import com.example.devdash.helper.ui.Dialogs;
+import com.example.devdash.model.todo.*;
+import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
-import javafx.geometry.Insets;
 import javafx.scene.Node;
 import javafx.scene.control.*;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
+import javafx.scene.input.KeyCombination;
+import javafx.scene.input.TransferMode;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.StackPane;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
-import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 /**
- * Controller for the To-do card in the dashboard.
- *
- * Supports sprint selection, task creation, task editing, drag-and-drop
- * between columns, and sprint lifecycle (add/finish).
+ * Controller for the task panel: a backlog, and a board for the selected sprint.
  *
  * Author: Alexander Sukhin
- * Version: 30/08/2025
+ * Version: 31/08/2025
  */
-public class ToDoCardController implements DashboardCard {
+public class ToDoCardController implements DashboardCard, TaskNodeFactory.Actions {
 
+    private static final PseudoClass DROP_TARGET = PseudoClass.getPseudoClass("drop-target");
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMM");
+    private static final KeyCombination NEW_TASK = new KeyCodeCombination(KeyCode.N, KeyCombination.SHORTCUT_DOWN);
 
-    @FXML private StackPane rootNode;
+    /** One column of the board: its root, its heading and the list inside it. */
+    private record Column(VBox root, Label heading, VBox list) {
+    }
+
+    @FXML private VBox rootNode;
     @FXML private ComboBox<Sprint> sprintComboBox;
-    @FXML private Label sprintLabel;
-    @FXML private HBox sprintContainer;
-    @FXML private ScrollPane cardScrollPane;
+    @FXML private Label sprintDates;
+    @FXML private Button finishSprintButton;
+    @FXML private HBox board;
 
-    @FXML private VBox backlogTasks;
-    @FXML private VBox todoTasks;
-    @FXML private VBox inProgressTasks;
-    @FXML private VBox doneTasks;
+    private final int userId = Session.getInstance().getUserId();
+    private final TaskModel taskModel = new TaskModel();
+    private final SprintModel sprintModel = new SprintModel();
+    private final TaskNodeFactory taskNodeFactory = new TaskNodeFactory(this);
+    private final Map<TaskStatus, Column> columns = new EnumMap<>(TaskStatus.class);
+    private final Label noSprint = new Label("Choose a sprint, or create one, to see its board here.");
 
-    @FXML private Button addBacklogCard;
-
-    private int userId;
-    private TaskModel taskModel;
-    private SprintModel sprintModel;
-    private TaskNodeFactory taskNodeFactory;
-    private DragAndDropHandler dragHandler;
-
-
-    /**
-     * Initializes the controller after the FXML is loaded.
-     * Retrieves current user, initializes model and factories,
-     * loads tasks from DB, and sets up add task buttons and drag-and-drop.
-     */
     @FXML
     public void initialize() {
-        initUser();
-        initModelsAndFactories();
-        loadSprintOptions();
-        setupEventHandlers();
-        reloadUI();
-        bindScrollPaneWidth();
+        for (TaskStatus status : TaskStatus.values()) columns.put(status, createColumn(status));
+        noSprint.setWrapText(true);
+        noSprint.getStyleClass().addAll("dim", "empty", "divided");
+        noSprint.setMaxHeight(Double.MAX_VALUE);
+        noSprint.setPrefWidth(200);
+        noSprint.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(noSprint, Priority.ALWAYS);
+
+        List<Sprint> sprints = loadSprints();
+        sprintComboBox.setValue(sprints.get(sprints.size() - 1)); // the latest one
+        sprintComboBox.valueProperty().addListener((obs, old, selected) -> {
+            if (selected != null) reload();
+        });
+        rootNode.sceneProperty().addListener((obs, old, scene) -> {
+            if (scene != null) scene.getAccelerators().put(NEW_TASK, this::addTask);
+        });
+        reload();
     }
 
-    /**
-     * Retrieves current user from session and stores their ID.
-     */
-    private void initUser() {
-        User user = Session.getInstance().getUser();
-        if (user != null) userId = user.getID();
+    private Column createColumn(TaskStatus status) {
+        Label heading = new Label();
+        heading.getStyleClass().add("column-heading");
+        VBox list = new VBox();
+        ScrollPane scroll = new ScrollPane(list);
+        scroll.setFitToWidth(true);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        VBox.setVgrow(scroll, Priority.ALWAYS);
+
+        VBox root = new VBox(heading, scroll);
+        root.getStyleClass().add("column");
+        if (status != TaskStatus.BACKLOG) root.getStyleClass().add("divided");
+        root.setMinWidth(0);
+        root.setPrefWidth(100);
+        HBox.setHgrow(root, Priority.ALWAYS);
+
+        root.setOnDragOver(event -> {
+            if (event.getDragboard().hasString()) event.acceptTransferModes(TransferMode.MOVE);
+            event.consume();
+        });
+        root.setOnDragEntered(event -> root.pseudoClassStateChanged(DROP_TARGET, true));
+        root.setOnDragExited(event -> root.pseudoClassStateChanged(DROP_TARGET, false));
+        root.setOnDragDropped(event -> {
+            // Text dragged in from another program is not a task
+            boolean isTask = event.getGestureSource() instanceof Node && event.getDragboard().hasString()
+                    && event.getDragboard().getString().matches("[0-9]{1,9}");
+            if (isTask) {
+                taskModel.moveTask(Integer.parseInt(event.getDragboard().getString()), status, selectedSprintId());
+                reload();
+            }
+            event.setDropCompleted(isTask);
+            event.consume();
+        });
+        return new Column(root, heading, list);
     }
 
-    /**
-     * Initializes database models and helper factories for tasks and sprints.
-     */
-    private void initModelsAndFactories() {
-        taskModel = new TaskModel();
-        sprintModel = new SprintModel();
-        taskNodeFactory = new TaskNodeFactory(taskModel, this::reloadUI, task -> TaskDialog.showTaskDialog(task, sprintComboBox.getValue(), this::reloadUI));
-        dragHandler = new DragAndDropHandler(taskModel, this::reloadUI, this::getSelectedSprintId);
+    private List<Sprint> loadSprints() {
+        List<Sprint> sprints = sprintModel.getSprintsForUser(userId);
+        sprints.add(0, new Sprint(0, "No sprint", null, null));
+        sprintComboBox.getItems().setAll(sprints);
+        return sprints;
     }
 
-    /**
-     * Configures event handlers for sprint selection, task creation,
-     * and drag-and-drop across columns.
-     */
-    private void setupEventHandlers() {
-        sprintComboBox.setOnAction(e -> onSprintSelected());
-        addBacklogCard.setOnAction(e -> TaskDialog.showTaskDialog(null, sprintComboBox.getValue(), this::reloadUI));
-
-        dragHandler.setupDragAndDrop(backlogTasks, "BACKLOG");
-        dragHandler.setupDragAndDrop(todoTasks, "TODO");
-        dragHandler.setupDragAndDrop(inProgressTasks, "IN_PROGRESS");
-        dragHandler.setupDragAndDrop(doneTasks, "DONE");
-    }
-
-    /**
-     * Ensures the scroll pane width adapts to parent container.
-     */
-    private void bindScrollPaneWidth() {
-        cardScrollPane.prefWidthProperty().bind(rootNode.widthProperty());
-        cardScrollPane.maxWidthProperty().bind(rootNode.widthProperty());
-    }
-
-    /**
-     * Triggered when a sprint is selected from the dropdown.
-     * Updates sprint board visibility and loaded tasks accordingly.
-     */
-    private void onSprintSelected() {
-        Sprint selected = sprintComboBox.getValue();
-        if (selected == null || selected.getId() == 0) {
-            clearSprintBoard();
-            sprintLabel.setText("No Sprint Selected");
-            sprintContainer.setVisible(false);
-        } else {
-            loadSprintBoard(selected.getId());
-            sprintLabel.setText(selected.getName());
-            sprintContainer.setVisible(true);
-        }
-    }
-
-    /**
-     * Returns the ID of the currently selected sprint,
-     * or 0 if no sprint is selected.
-     *
-     * @return sprint ID or 0
-     */
-    private int getSelectedSprintId() {
+    private int selectedSprintId() {
         Sprint selected = sprintComboBox.getValue();
         return selected != null ? selected.getId() : 0;
     }
 
-    /**
-     * Loads backlog tasks from DB and displays them in backlog column.
-     */
-    private void loadBacklog() {
-        backlogTasks.getChildren().clear();
-        taskModel.getBacklogTasks(userId).forEach(task ->
-                backlogTasks.getChildren().add(taskNodeFactory.createTaskNode(task))
-        );
-    }
+    private void reload() {
+        Sprint sprint = sprintComboBox.getValue();
+        boolean hasSprint = selectedSprintId() != 0;
+        sprintDates.setText(hasSprint ? sprint.getStartDate().format(DAY) + " to " + sprint.getEndDate().format(DAY) : "");
+        finishSprintButton.setVisible(hasSprint);
 
-    /**
-     * Populates sprint dropdown with user sprints.
-     * Includes "No Sprint" as the default option.
-     */
-    private void loadSprintOptions() {
-        sprintComboBox.getItems().clear();
-        sprintComboBox.getItems().add(new Sprint(0, "No Sprint"));
-        sprintComboBox.getItems().addAll(sprintModel.getSprintsForUser(userId));
-        sprintComboBox.getSelectionModel().selectFirst();
-    }
-
-    /**
-     * Loads all tasks for the given sprint ID into the board,
-     * sorting them into the correct status column.
-     *
-     * @param sprintId The sprint to load tasks for
-     */
-    private void loadSprintBoard(int sprintId) {
-        clearSprintBoard();
-
-        taskModel.getTasksForSprint(sprintId).forEach(task -> {
-            Node node = taskNodeFactory.createTaskNode(task);
-            switch (task.getStatus()) {
-                case "TODO" -> todoTasks.getChildren().add(node);
-                case "IN_PROGRESS" -> inProgressTasks.getChildren().add(node);
-                case "DONE" -> doneTasks.getChildren().add(node);
+        columns.values().forEach(column -> column.list().getChildren().clear());
+        taskModel.getBacklogTasks(userId).forEach(task -> show(task, TaskStatus.BACKLOG));
+        board.getChildren().setAll(columns.get(TaskStatus.BACKLOG).root());
+        if (hasSprint) {
+            taskModel.getTasksForSprint(sprint.getId()).forEach(task -> show(task, TaskStatus.of(task.getStatus())));
+            for (TaskStatus status : TaskStatus.values()) {
+                if (status != TaskStatus.BACKLOG) board.getChildren().add(columns.get(status).root());
             }
+        } else {
+            board.getChildren().add(noSprint);
+        }
+
+        columns.forEach((status, column) -> {
+            int count = column.list().getChildren().size();
+            column.heading().setText(count == 0 ? status.toString() : status + " (" + count + ")");
+            if (count > 0) return;
+            Label empty = new Label(status == TaskStatus.BACKLOG ? "Nothing waiting. Press Ctrl+N to add a task." : "No tasks");
+            empty.setWrapText(true);
+            empty.getStyleClass().addAll("dim", "column-empty");
+            column.list().getChildren().add(empty);
         });
     }
 
-    /**
-     * Clears all sprint task columns.
-     */
-    private void clearSprintBoard() {
-        todoTasks.getChildren().clear();
-        inProgressTasks.getChildren().clear();
-        doneTasks.getChildren().clear();
+    private void show(Task task, TaskStatus status) {
+        columns.get(status).list().getChildren().add(taskNodeFactory.createTaskNode(task));
     }
 
-    /**
-     * Reloads the entire To-do card UI.
-     * Re-fetches backlog and updates sprint board.
-     */
-    private void reloadUI() {
-        loadBacklog();
-        onSprintSelected();
+    @FXML
+    private void addTask() {
+        if (TaskDialog.show(null, selectedSprintId(), taskModel)) reload();
     }
 
-    /**
-     * Opens dialog to add a new sprint.
-     */
+    @Override
+    public void edit(Task task) {
+        if (TaskDialog.show(task, selectedSprintId(), taskModel)) reload();
+        focus(task);
+    }
+
+    @Override
+    public void delete(Task task) {
+        if (taskModel.deleteTask(task.getId())) reload();
+    }
+
+    @Override
+    public void move(Task task, int by) {
+        int target = TaskStatus.of(task.getStatus()).ordinal() + by;
+        if (selectedSprintId() == 0 || target < 0 || target >= TaskStatus.values().length) return;
+        taskModel.moveTask(task.getId(), TaskStatus.values()[target], selectedSprintId());
+        reload();
+        focus(task);
+    }
+
+    private void focus(Task task) {
+        for (Column column : columns.values()) {
+            for (Node node : column.list().getChildren()) {
+                if (Integer.valueOf(task.getId()).equals(node.getUserData())) node.requestFocus();
+            }
+        }
+    }
+
     @FXML
     private void addSprint() {
-        SprintDialog.showAddSprintDialog(userId, sprintModel, this::loadSprintOptions);
+        if (!SprintDialog.show(userId, sprintModel)) return;
+        List<Sprint> sprints = loadSprints();
+        int newest = sprints.stream().mapToInt(Sprint::getId).max().orElse(0);
+        sprints.stream().filter(s -> s.getId() == newest).findFirst().ifPresent(sprintComboBox::setValue);
     }
 
-    /**
-     * Completes the currently active sprint.
-     * - Prompts user for confirmation
-     * - Moves non-DONE tasks back to backlog
-     * - Deletes DONE tasks permanently
-     * - Removes sprint from DB and refreshes UI
-     */
     @FXML
     private void finishSprint() {
         Sprint selected = sprintComboBox.getValue();
-        if (selected == null || selected.getId() == 0) return;
+        if (selectedSprintId() == 0) return;
 
-        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
-        confirm.setTitle("Finish Sprint");
-        confirm.setHeaderText("Move non-done tasks back to backlog?");
-        if (confirm.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return;
+        ButtonType finish = new ButtonType("Finish sprint", ButtonBar.ButtonData.OK_DONE);
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
+                "Tasks in Done will be deleted. Everything else goes back to the backlog.", finish, ButtonType.CANCEL);
+        confirm.setTitle("Finish sprint");
+        confirm.setHeaderText("Finish " + selected.getName() + "?");
+        Dialogs.style(confirm);
+        if (confirm.showAndWait().orElse(ButtonType.CANCEL) != finish) return;
 
-        taskModel.getTasksForSprint(selected.getId()).forEach(task -> {
-            if (!task.getStatus().equals("DONE")) {
-                taskModel.removeTaskFromSprint(task.getId());
-                taskModel.updateTaskStatus(task.getId(), "BACKLOG");
-                taskModel.updateTaskTimestamp(task.getId());
-            } else {
-                taskModel.deleteTask(task.getId());
-            }
-        });
-
-        sprintModel.deleteSprint(selected.getId());
-        loadSprintOptions();
-        reloadUI();
+        sprintModel.finishSprint(selected.getId());
+        sprintComboBox.setValue(loadSprints().get(0));
     }
 
-    /**
-     * Returns the root UI node for this card.
-     *
-     * @return The root node of this card
-     */
+    @Override
+    public void close() {
+        if (rootNode.getScene() != null) rootNode.getScene().getAccelerators().remove(NEW_TASK);
+    }
+
+    @Override
     public Node getView() {
         return rootNode;
     }

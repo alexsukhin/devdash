@@ -1,12 +1,15 @@
 package com.example.devdash.controller.cards.typingtest;
 
 /**
- * All Typing Test sub-panes implement this interface.
+ * Interface for the panes inside the typing panel.
+ *
+ * Author: Alexander Sukhin
+ * Version: 20/08/2025
  */
 public interface TypingTestPaneController {
 
     /**
-     * Reset the pane to its initial state (optional).
+     * Called each time the pane is shown.
      */
     void resetPane();
 }

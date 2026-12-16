@@ -49,7 +49,7 @@ public class PomodoroTimer {
                 second = SECONDS_IN_MINUTE - 1;
             }
         } else {
-                second--;
+            second--;
         }
     }
 
@@ -68,6 +68,15 @@ public class PomodoroTimer {
     public void reset() {
         minute = minuteLength;
         second = 0;
+    }
+
+    /**
+     * Returns how long the timer has run, not counting time spent paused.
+     *
+     * @return Elapsed time in seconds
+     */
+    public int getElapsedSeconds() {
+        return (minuteLength - minute) * SECONDS_IN_MINUTE - second;
     }
 
     public void setMinuteLength(int minutes) {

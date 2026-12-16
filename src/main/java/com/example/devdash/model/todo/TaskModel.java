@@ -3,216 +3,117 @@ package com.example.devdash.model.todo;
 import com.example.devdash.helper.data.SqliteConnection;
 
 import java.sql.*;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Model sued for handling addition and removal of tasks.
- * Manages logic of Tasks within the database.
+ * Reads and writes tasks.
+ * A task in the backlog never belongs to a sprint, whichever sprint is being shown.
  *
  * Author: Alexander Sukhin
- * Version: 04/08/2025
+ * Version: 31/08/2025
  */
 public class TaskModel {
 
-    Connection connection;
+    private final Connection connection;
 
-    /**
-     * Constructor to initialize the task model connection.
-     */
     public TaskModel() {
-        connection = SqliteConnection.Connector();
+        this(SqliteConnection.getConnection());
+    }
+
+    TaskModel(Connection connection) {
+        this.connection = connection;
     }
 
     /**
-     * Adds a new task for the given user.
+     * Adds a new task.
      *
-     * @param userID      ID of the user
-     * @param description Task description
-     * @param status
+     * @param priority 0 = low, 1 = medium, 2 = high
+     * @param dueDate  Due date, or null
+     * @param sprintID Sprint being shown; ignored for the backlog
      * @return True if insertion succeeds, false otherwise
      */
-    public boolean addTask(int userID, String description, String status, int priority, String dueDate) {
-        String sql = "INSERT INTO Task (userId, description, status , priority, dueDate) VALUES (?, ?, ?, ?, ?)";
-        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
-            stmt.setInt(1, userID);
-            stmt.setString(2, description);
-            stmt.setString(3, status);
-            stmt.setInt(4, priority);
-            stmt.setString(5, dueDate);
-
-            return stmt.executeUpdate() > 0;
-        } catch (SQLException e) {
-            e.printStackTrace();
-            return false;
-        }
+    public boolean addTask(int userID, String description, TaskStatus status, int priority, LocalDate dueDate, int sprintID) {
+        return update("INSERT INTO Task (userId, description, status, priority, dueDate, sprintId, updatedAt) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, datetime('now','localtime'))",
+                userID, description, status.name(), priority, text(dueDate), sprintFor(status, sprintID));
     }
 
     /**
-     * Updates an existing task in the database.
-     *
-     * @param id          Task's id
-     * @param description New task description
-     * @param status      New task status
-     * @param priority    New priority
-     * @param dueDate     New due date (nullable)
-     * @return True if the update succeeds, false otherwise
+     * Saves an edited task. The parameters are the same as for adding one.
      */
-    public boolean updateTask(int id, String description, String status, int priority, String dueDate) {
-        String sql = "UPDATE Task SET description = ?, status = ?, priority = ?, dueDate = ? WHERE id = ?";
-        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
-            stmt.setString(1, description);
-            stmt.setString(2, status);
-            stmt.setInt(3, priority);
-            stmt.setString(4, dueDate);
-            stmt.setInt(5, id);
-
-            int affectedRows = stmt.executeUpdate();
-            return affectedRows > 0;
-        } catch (SQLException e) {
-            e.printStackTrace();
-            return false;
-        }
+    public boolean updateTask(int id, String description, TaskStatus status, int priority, LocalDate dueDate, int sprintID) {
+        return update("UPDATE Task SET description = ?, status = ?, priority = ?, dueDate = ?, sprintId = ?, "
+                        + "updatedAt = datetime('now','localtime') WHERE id = ?",
+                description, status.name(), priority, text(dueDate), sprintFor(status, sprintID), id);
     }
 
     /**
-     * Updates the updatedAt timestamp of a task to the current time.
-     *
-     * @param taskID ID of the task to update
-     * @return True if the update succeeds, false otherwise
+     * Moves a task to another column.
      */
-    public boolean updateTaskTimestamp(int taskID) {
-        String sql = "UPDATE Task SET updatedAt = datetime('now','localtime') WHERE id = ?";
-        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
-            stmt.setInt(1, taskID);
-            int affectedRows = stmt.executeUpdate();
-            return affectedRows > 0;
-        } catch (SQLException e) {
-            e.printStackTrace();
-            return false;
-        }
+    public boolean moveTask(int id, TaskStatus status, int sprintID) {
+        return update("UPDATE Task SET status = ?, sprintId = ?, updatedAt = datetime('now','localtime') WHERE id = ?",
+                status.name(), sprintFor(status, sprintID), id);
+    }
+
+    public boolean deleteTask(int id) {
+        return update("DELETE FROM Task WHERE id = ?", id);
     }
 
     /**
-     * Deletes a task by its ID.
-     *
-     * @param taskID ID of the task to delete
-     * @return True if delete succeeds, false otherwise
-     */
-    public boolean deleteTask(int taskID) {
-        String sql = "DELETE FROM Task WHERE id = ?";
-        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
-            stmt.setInt(1, taskID);
-
-            int affectedRows = stmt.executeUpdate();
-
-            return affectedRows > 0;
-        } catch (SQLException e) {
-            e.printStackTrace();
-            return false;
-        }
-    }
-
-    /**
-     * Updates the status of a task.
-     *
-     * @param taskID ID of the task to update
-     * @param status New status of the task
-     */
-    public void updateTaskStatus(int taskID, String status) {
-        String sql = "UPDATE Task SET status = ? WHERE id = ?";
-        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
-            stmt.setString(1, status);
-            stmt.setInt(2, taskID);
-            stmt.executeUpdate();
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-    }
-
-    /**
-     * Assigns a task to a sprint.
-     */
-    public boolean assignTaskToSprint(int taskID, int sprintID) {
-        String sql = "UPDATE Task SET sprintId = ? WHERE id = ?";
-        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
-            stmt.setInt(1, sprintID);
-            stmt.setInt(2, taskID);
-            return stmt.executeUpdate() > 0;
-        } catch (SQLException e) {
-            e.printStackTrace();
-            return false;
-        }
-    }
-
-    /**
-     * Removes a task from its sprint (moves it back to backlog).
-     */
-    public boolean removeTaskFromSprint(int taskID) {
-        String sql = "UPDATE Task SET sprintId = NULL WHERE id = ?";
-        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
-            stmt.setInt(1, taskID);
-            return stmt.executeUpdate() > 0;
-        } catch (SQLException e) {
-            e.printStackTrace();
-            return false;
-        }
-    }
-
-    /**
-     * Gets all tasks for a given sprint.
+     * @return Every task in a sprint, most important first
      */
     public List<Task> getTasksForSprint(int sprintID) {
-        String sql = "SELECT * FROM Task WHERE sprintId = ? ORDER BY priority DESC";
-        List<Task> tasks = new ArrayList<>();
-
-        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
-            stmt.setInt(1, sprintID);
-            try (ResultSet resultSet = stmt.executeQuery()) {
-                while (resultSet.next()) {
-                    tasks.add(new Task(
-                            resultSet.getInt("id"),
-                            resultSet.getString("description"),
-                            resultSet.getString("status"),
-                            resultSet.getInt("priority"),
-                            resultSet.getString("dueDate"),
-                            resultSet.getString("updatedAt")
-                    ));
-                }
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-
-        return tasks;
+        return query("SELECT * FROM Task WHERE sprintId = ? ORDER BY priority DESC, id", sprintID);
     }
 
     /**
-     * Gets all backlog tasks (not in any sprint).
+     * @return Every task of the user that is in no sprint, most important first.
+     *         Tasks whose sprint no longer exists are included, so none can get lost.
      */
     public List<Task> getBacklogTasks(int userID) {
-        String sql = "SELECT * FROM Task WHERE userId = ? AND sprintId IS NULL ORDER BY priority DESC";
-        List<Task> tasks = new ArrayList<>();
+        return query("SELECT * FROM Task WHERE userId = ? "
+                + "AND (sprintId IS NULL OR sprintId NOT IN (SELECT id FROM Sprint)) ORDER BY priority DESC, id", userID);
+    }
 
+    private static Integer sprintFor(TaskStatus status, int sprintID) {
+        return status == TaskStatus.BACKLOG || sprintID == 0 ? null : Integer.valueOf(sprintID);
+    }
+
+    private static String text(LocalDate date) {
+        return date != null ? date.toString() : null;
+    }
+
+    private boolean update(String sql, Object... values) {
         try (PreparedStatement stmt = connection.prepareStatement(sql)) {
-            stmt.setInt(1, userID);
-            try (ResultSet resultSet = stmt.executeQuery()) {
-                while (resultSet.next()) {
+            for (int i = 0; i < values.length; i++) stmt.setObject(i + 1, values[i]);
+            return stmt.executeUpdate() > 0;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+
+    private List<Task> query(String sql, int id) {
+        List<Task> tasks = new ArrayList<>();
+        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
+            stmt.setInt(1, id);
+            try (ResultSet row = stmt.executeQuery()) {
+                while (row.next()) {
                     tasks.add(new Task(
-                            resultSet.getInt("id"),
-                            resultSet.getString("description"),
-                            resultSet.getString("status"),
-                            resultSet.getInt("priority"),
-                            resultSet.getString("dueDate"),
-                            resultSet.getString("updatedAt")
+                            row.getInt("id"),
+                            row.getString("description"),
+                            row.getString("status"),
+                            row.getInt("priority"),
+                            row.getString("dueDate"),
+                            row.getString("updatedAt")
                     ));
                 }
             }
         } catch (SQLException e) {
             e.printStackTrace();
         }
-
         return tasks;
     }
-
 }

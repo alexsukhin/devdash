@@ -36,28 +36,16 @@ public class FXMLUtils {
      * Loads an FXML file.
      *
      * @param fxml The name of the FXML file.
-     * @return An FXMLUtils instance with root and controller or null if loading fails
+     * @return An FXMLUtils instance with root and controller
+     * @throws IOException If the file is missing or cannot be loaded
      */
-    public static FXMLUtils loadFXML(String fxml) {
-        try {
-            URL url = Main.class.getResource("fxml/" + fxml + ".fxml");
+    public static FXMLUtils loadFXML(String fxml) throws IOException {
+        URL url = Main.class.getResource("fxml/" + fxml + ".fxml");
+        if (url == null) throw new IOException("FXML resource not found: " + fxml);
 
-            if (url == null) {
-                System.err.println("FXML resource not found: " + fxml);
-                return null;
-            }
-
-            // Load FXML and get controller
-            FXMLLoader loader = new FXMLLoader(url);
-            Parent root = loader.load();
-            Object controller = loader.getController();
-
-            return new FXMLUtils(root, controller);
-
-        } catch (IOException e) {
-            System.err.println("Failed to load FXML: " + fxml + " - " + e.getMessage());
-            return null;
-        }
+        FXMLLoader loader = new FXMLLoader(url);
+        Parent root = loader.load();
+        return new FXMLUtils(root, loader.getController());
     }
 
     /**
