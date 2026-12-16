@@ -40,6 +40,7 @@ The database is created on first run:
 - **GitHub requests run on a background thread.** An answer that arrives after the filters have changed is ignored. At most 5,000 commits are read.
 - **Focus time** counts only while the timer is running, so pauses are left out.
 - **The typing trend** leaves out results more than 1.5 interquartile ranges from the middle half, so one interrupted test does not bend the line.
+- **The timer card fills up** as a session goes by, so the time left can be read at a glance.
 
 ## Code
 
@@ -49,6 +50,6 @@ The database is created on first run:
 
 To draw the screenshots without opening a window, run `.\mvnw.cmd test "-Dtest=Screenshots" "-Ddevdash.shots=target/shots"`.
 
-JetBrains Mono is included under the [SIL Open Font License](src/main/resources/fonts/JetBrainsMono-OFL.txt).
+Poppins is included under the [SIL Open Font License](src/main/resources/fonts/Poppins-OFL.txt).
 
 Made by Alexander Sukhin, summer 2025.

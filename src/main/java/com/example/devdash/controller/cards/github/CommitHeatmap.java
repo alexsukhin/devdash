@@ -50,6 +50,7 @@ public class CommitHeatmap {
             int count = counts.getOrDefault(day, 0);
             Region cell = new Region();
             cell.getStyleClass().addAll("heat-cell", "heat-" + level(count));
+            if (day.equals(LocalDate.now())) cell.getStyleClass().add("heat-today");
             Tooltip tooltip = new Tooltip((count == 0 ? "No commits" : count == 1 ? "1 commit" : count + " commits") + " on " + day.format(DAY));
             tooltip.setShowDelay(Duration.millis(100));
             Tooltip.install(cell, tooltip);

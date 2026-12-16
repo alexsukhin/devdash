@@ -1,5 +1,6 @@
 package com.example.devdash.controller.cards.typingtest;
 
+import javafx.scene.control.Label;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.HBox;
@@ -18,13 +19,14 @@ public class TestOptions extends HBox {
     public TestOptions() {
         getStyleClass().add("options");
         for (int length : LENGTHS) {
-            ToggleButton button = new ToggleButton(length + " words");
+            ToggleButton button = new ToggleButton(String.valueOf(length));
             button.setUserData(length);
             button.setToggleGroup(lengths);
             getChildren().add(button);
         }
+        getChildren().add(new Label("words"));
         getChildren().add(punctuation);
-        getChildren().forEach(button -> button.getStyleClass().add("option"));
+        getChildren().stream().filter(node -> node instanceof ToggleButton).forEach(button -> button.getStyleClass().add("option"));
         lengths.selectToggle(lengths.getToggles().get(0));
 
         lengths.selectedToggleProperty().addListener((obs, old, selected) -> {

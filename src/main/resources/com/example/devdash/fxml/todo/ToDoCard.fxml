@@ -3,15 +3,13 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 
-<VBox fx:id="rootNode" styleClass="panel" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.devdash.controller.cards.todo.ToDoCardController">
+<VBox fx:id="rootNode" styleClass="dashboard-card" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.devdash.controller.cards.todo.ToDoCardController">
     <HBox alignment="CENTER_LEFT" styleClass="toolbar">
-        <Label styleClass="heading" text="Tasks"/>
         <ComboBox fx:id="sprintComboBox" accessibleText="Sprint" prefWidth="170"/>
         <Label fx:id="sprintDates" styleClass="dim"/>
         <Region HBox.hgrow="ALWAYS"/>
-        <Button fx:id="finishSprintButton" onAction="#finishSprint" styleClass="quiet" text="Finish sprint"/>
-        <Button onAction="#addSprint" styleClass="quiet" text="New sprint"/>
-        <Button onAction="#addTask" text="New task"/>
+        <Button fx:id="finishSprintButton" minWidth="-Infinity" onAction="#finishSprint" text="Finish sprint"/>
+        <Button minWidth="-Infinity" onAction="#addSprint" text="+ Add a sprint"/>
     </HBox>
     <HBox fx:id="board" styleClass="board" VBox.vgrow="ALWAYS"/>
 </VBox>

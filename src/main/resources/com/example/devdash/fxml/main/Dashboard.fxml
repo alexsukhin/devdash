@@ -2,15 +2,16 @@
 
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.devdash.controller.DashboardController">
     <HBox alignment="CENTER_LEFT" styleClass="top-bar">
-        <Label styleClass="heading" text="DevDash"/>
+        <Label styleClass="title" text="DevDash"/>
         <Region HBox.hgrow="ALWAYS"/>
-        <Label fx:id="usernameLabel" styleClass="dim"/>
-        <MenuButton fx:id="viewMenu" styleClass="quiet" text="View"/>
-        <Button fx:id="themeButton" onAction="#updateTheme" styleClass="quiet"/>
+        <Label fx:id="usernameLabel" />
+        <MenuButton fx:id="viewMenu" styleClass="quiet" text="Customize"/>
+        <Button fx:id="themeButton" onAction="#updateTheme" styleClass="quiet"><graphic><FontIcon fx:id="themeIcon" iconLiteral="fas-sun"/></graphic><tooltip><Tooltip/></tooltip></Button>
         <Button onAction="#switchToLogin" styleClass="quiet" text="Log out"/>
     </HBox>
-    <VBox fx:id="dashboardRows" VBox.vgrow="ALWAYS"/>
+    <VBox fx:id="dashboardRows" styleClass="tiles" VBox.vgrow="ALWAYS"/>
 </VBox>

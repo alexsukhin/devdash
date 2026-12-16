@@ -2,15 +2,16 @@
 
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<VBox fx:id="rootNode" styleClass="panel" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.devdash.controller.cards.typingtest.TypingTestCardController">
+<VBox fx:id="rootNode" styleClass="dashboard-card, card-body" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.devdash.controller.cards.typingtest.TypingTestCardController">
     <fx:define>
         <ToggleGroup fx:id="tabs"/>
     </fx:define>
-    <HBox alignment="CENTER_LEFT" styleClass="toolbar">
-        <ToggleButton fx:id="testTab" selected="true" styleClass="tab-button" text="Typing test" toggleGroup="$tabs"/>
-        <ToggleButton fx:id="progressTab" styleClass="tab-button" text="Progress" toggleGroup="$tabs"/>
-        <ToggleButton fx:id="leaderboardTab" styleClass="tab-button" text="Leaderboard" toggleGroup="$tabs"/>
+    <HBox alignment="CENTER" styleClass="icon-tabs">
+        <ToggleButton fx:id="testTab" accessibleText="Typing test" selected="true" styleClass="icon-tab" toggleGroup="$tabs"><graphic><FontIcon iconLiteral="fas-keyboard"/></graphic><tooltip><Tooltip text="Typing test"/></tooltip></ToggleButton>
+        <ToggleButton fx:id="progressTab" accessibleText="Progress" styleClass="icon-tab" toggleGroup="$tabs"><graphic><FontIcon iconLiteral="fas-chart-line"/></graphic><tooltip><Tooltip text="Progress"/></tooltip></ToggleButton>
+        <ToggleButton fx:id="leaderboardTab" accessibleText="Leaderboard" styleClass="icon-tab" toggleGroup="$tabs"><graphic><FontIcon iconLiteral="fas-crown"/></graphic><tooltip><Tooltip text="Leaderboard"/></tooltip></ToggleButton>
     </HBox>
     <StackPane fx:id="contentPane" minHeight="0" VBox.vgrow="ALWAYS"/>
 </VBox>

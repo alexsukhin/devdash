@@ -4,15 +4,31 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <?import javafx.scene.text.TextFlow?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<VBox fx:id="rootNode" focusTraversable="true" styleClass="pane" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.devdash.controller.cards.typingtest.TypingTestController">
-    <HBox alignment="CENTER_LEFT">
+<VBox fx:id="rootNode" alignment="CENTER" focusTraversable="true" styleClass="pane" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.devdash.controller.cards.typingtest.TypingTestController">
+    <HBox alignment="CENTER" spacing="12">
         <TestOptions fx:id="options"/>
-        <Region HBox.hgrow="ALWAYS"/>
-        <Label fx:id="streakLabel" styleClass="dim"/>
+        <Label fx:id="streakLabel"><graphic><FontIcon iconLiteral="fas-fire"/></graphic><tooltip><Tooltip text="Days in a row with a finished test"/></tooltip></Label>
     </HBox>
-    <ScrollPane fitToWidth="true" focusTraversable="false" hbarPolicy="NEVER" VBox.vgrow="ALWAYS">
-        <TextFlow fx:id="textFlow" lineSpacing="8"/>
+    <ScrollPane fitToHeight="true" fitToWidth="true" focusTraversable="false" hbarPolicy="NEVER" minHeight="60" VBox.vgrow="ALWAYS">
+        <VBox alignment="CENTER">
+            <TextFlow fx:id="textFlow" lineSpacing="4" textAlignment="CENTER"/>
+        </VBox>
     </ScrollPane>
-    <Label fx:id="status" styleClass="dim"/>
+    <HBox>
+        <StackPane prefWidth="100" HBox.hgrow="ALWAYS">
+            <Label fx:id="time"/>
+        </StackPane>
+        <StackPane prefWidth="100" HBox.hgrow="ALWAYS">
+            <Label fx:id="speed"/>
+        </StackPane>
+        <StackPane prefWidth="100" HBox.hgrow="ALWAYS">
+            <Label fx:id="accuracy"/>
+        </StackPane>
+    </HBox>
+    <HBox alignment="CENTER" spacing="4">
+        <Label fx:id="status" styleClass="dim"/>
+        <Button accessibleText="Start again" focusTraversable="false" onAction="#restart" styleClass="quiet"><graphic><FontIcon iconLiteral="fas-redo"/></graphic><tooltip><Tooltip text="Start again (Esc)"/></tooltip></Button>
+    </HBox>
 </VBox>

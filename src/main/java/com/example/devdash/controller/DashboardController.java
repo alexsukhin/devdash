@@ -8,7 +8,6 @@ import com.example.devdash.helper.ui.Theme;
 import com.example.devdash.model.auth.PreferencesModel;
 import com.example.devdash.model.auth.User;
 import javafx.fxml.FXML;
-import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.Label;
@@ -18,6 +17,8 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.RowConstraints;
 import javafx.scene.layout.VBox;
+
+import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -37,16 +38,17 @@ public class DashboardController {
     }
 
     private static final List<Panel> PANELS = List.of(
-            new Panel("Tasks", "todo/ToDoCard", 0, 74),
-            new Panel("Timer", "pomodoro/PomodoroCard", 0, 26),
-            new Panel("Typing test", "typingtest/TypingTestCard", 1, 45),
-            new Panel("GitHub", "github/GitHubCard", 1, 55)
+            new Panel("Timer", "pomodoro/PomodoroCard", 0, 42),
+            new Panel("Tasks", "todo/ToDoCard", 0, 58),
+            new Panel("Typing test", "typingtest/TypingTestCard", 1, 42),
+            new Panel("GitHub", "github/GitHubCard", 1, 58)
     );
 
     @FXML private VBox dashboardRows;
     @FXML private Label usernameLabel;
     @FXML private MenuButton viewMenu;
     @FXML private Button themeButton;
+    @FXML private FontIcon themeIcon;
 
     private final PreferencesModel preferencesModel = PreferencesModel.getInstance();
     private final User user = Session.getInstance().getUser();
@@ -85,11 +87,10 @@ public class DashboardController {
             GridPane grid = createRow(row);
             if (grid.getChildren().isEmpty()) continue;
             VBox.setVgrow(grid, Priority.ALWAYS);
-            if (!dashboardRows.getChildren().isEmpty()) grid.getStyleClass().add("below");
             dashboardRows.getChildren().add(grid);
         }
         if (dashboardRows.getChildren().isEmpty()) {
-            Label empty = new Label("Every panel is hidden. Choose some from the View menu.");
+            Label empty = new Label("Every panel is hidden. Choose some from the Customize menu.");
             empty.getStyleClass().addAll("dim", "empty");
             dashboardRows.getChildren().add(empty);
         }
@@ -97,6 +98,7 @@ public class DashboardController {
 
     private GridPane createRow(int row) {
         GridPane grid = new GridPane();
+        grid.getStyleClass().add("tile-row");
         grid.setMinHeight(0);
         grid.setPrefHeight(100);
         RowConstraints height = new RowConstraints();
@@ -115,10 +117,7 @@ public class DashboardController {
             column.setPercentWidth(PANELS.get(i).width() / total * 100);
             grid.getColumnConstraints().add(column);
 
-            Node view = cards.get(i).getView();
-            view.getStyleClass().remove("divided");
-            if (i != visible.get(0)) view.getStyleClass().add("divided");
-            grid.add(view, grid.getColumnConstraints().size() - 1, 0);
+            grid.add(cards.get(i).getView(), grid.getColumnConstraints().size() - 1, 0);
         }
         return grid;
     }
@@ -135,7 +134,9 @@ public class DashboardController {
 
     private void switchTheme(boolean dark) {
         Main.changeTheme(dark ? Theme.DARK : Theme.LIGHT);
-        themeButton.setText(dark ? "Light theme" : "Dark theme");
+        themeIcon.setIconLiteral(dark ? "fas-moon" : "fas-sun");
+        themeButton.setAccessibleText(dark ? "Switch to the light theme" : "Switch to the dark theme");
+        themeButton.getTooltip().setText(themeButton.getAccessibleText());
     }
 
     /**

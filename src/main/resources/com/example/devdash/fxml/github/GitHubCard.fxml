@@ -3,34 +3,33 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 
-<VBox fx:id="rootNode" styleClass="panel" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.devdash.controller.cards.github.GitHubCardController">
-    <HBox alignment="CENTER_LEFT" styleClass="toolbar">
-        <Label styleClass="heading" text="GitHub"/>
-        <Label fx:id="account" styleClass="dim"/>
-        <Region HBox.hgrow="ALWAYS"/>
-        <Button fx:id="linkButton" onAction="#unlink" styleClass="quiet" text="Unlink"/>
+<VBox fx:id="rootNode" styleClass="dashboard-card, card-body, github" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.devdash.controller.cards.github.GitHubCardController">
+    <HBox alignment="CENTER" spacing="4">
+        <Label fx:id="account"/>
+        <Button fx:id="linkButton" styleClass="quiet"/>
     </HBox>
     <StackPane minHeight="0" VBox.vgrow="ALWAYS">
-        <VBox fx:id="messagePane" styleClass="pane">
-            <Label fx:id="message" styleClass="dim" wrapText="true"/>
+        <VBox fx:id="messagePane" alignment="CENTER" spacing="10">
+            <Label fx:id="message" maxWidth="380" styleClass="dim" textAlignment="CENTER" wrapText="true"/>
             <Button fx:id="messageButton"/>
         </VBox>
-        <VBox fx:id="content" styleClass="pane" visible="false">
+        <VBox fx:id="content" spacing="8" visible="false">
             <HBox alignment="CENTER_LEFT" spacing="8">
                 <ComboBox fx:id="repository" accessibleText="Repository" maxWidth="Infinity" minWidth="120" prefWidth="180" HBox.hgrow="ALWAYS"/>
-                <DatePicker fx:id="startDate" minWidth="100" prefWidth="125" promptText="From"/>
-                <DatePicker fx:id="endDate" minWidth="100" prefWidth="125" promptText="To"/>
-                <Button minWidth="-Infinity" onAction="#loadCommits" text="Show"/>
+                <DatePicker fx:id="startDate" minWidth="100" prefWidth="130" promptText="Start date"/>
+                <DatePicker fx:id="endDate" minWidth="100" prefWidth="130" promptText="End date"/>
+                <Button minWidth="-Infinity" onAction="#loadCommits" text="Apply"/>
             </HBox>
             <ScrollPane fitToWidth="true" hbarPolicy="NEVER" minHeight="40" VBox.vgrow="ALWAYS">
                 <VBox fx:id="commitList"/>
             </ScrollPane>
-            <HBox alignment="CENTER_LEFT" minHeight="-Infinity">
-                <Label fx:id="yearSummary"/>
-                <Region HBox.hgrow="ALWAYS"/>
-                <HBox fx:id="yearButtons" styleClass="options"/>
-            </HBox>
-            <GridPane fx:id="heatmapGrid" minHeight="-Infinity" styleClass="heatmap"/>
         </VBox>
     </StackPane>
+    <HBox alignment="BOTTOM_LEFT" minHeight="-Infinity" spacing="10">
+        <VBox spacing="6" HBox.hgrow="ALWAYS">
+            <Label fx:id="yearSummary" styleClass="dim"/>
+            <GridPane fx:id="heatmapGrid" styleClass="heatmap"/>
+        </VBox>
+        <VBox fx:id="yearButtons" minWidth="-Infinity" spacing="3"/>
+    </HBox>
 </VBox>

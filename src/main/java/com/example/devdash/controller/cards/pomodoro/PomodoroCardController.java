@@ -3,6 +3,7 @@ package com.example.devdash.controller.cards.pomodoro;
 import com.example.devdash.controller.cards.DashboardCard;
 import com.example.devdash.helper.data.Session;
 import com.example.devdash.helper.ui.Dialogs;
+import com.example.devdash.helper.ui.LiquidFill;
 import com.example.devdash.model.auth.PreferencesModel;
 import com.example.devdash.model.pomodoro.PomodoroModel;
 import com.example.devdash.model.pomodoro.PomodoroTimer;
@@ -13,7 +14,8 @@ import javafx.fxml.FXML;
 import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.layout.GridPane;
-import javafx.scene.layout.VBox;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.StackPane;
 import javafx.util.Duration;
 
 import java.time.LocalDateTime;
@@ -21,7 +23,7 @@ import java.time.format.DateTimeFormatter;
 
 /**
  * Controller for the timer panel, which switches between focus and break.
- * Only focus time is saved.
+ * The card fills up as the session goes by. Only focus time is saved.
  *
  * Author: Alexander Sukhin
  * Version: 04/08/2025
@@ -30,11 +32,12 @@ public class PomodoroCardController implements DashboardCard {
 
     private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
-    @FXML private VBox rootNode;
+    @FXML private StackPane rootNode;
+    @FXML private LiquidFill liquid;
+    @FXML private HBox digits;
     @FXML private ToggleGroup mode;
     @FXML private ToggleButton focusButton;
     @FXML private ToggleButton breakButton;
-    @FXML private Label timer;
     @FXML private Button startButton;
     @FXML private Label timeFocused;
 
@@ -58,7 +61,7 @@ public class PomodoroCardController implements DashboardCard {
 
     private void tick() {
         pomodoroTimer.oneSecondPassed();
-        timer.setText(pomodoroTimer.getCurrentTime());
+        showTime();
         if (!pomodoroTimer.isFinished()) return;
 
         endSession(true);
@@ -69,6 +72,7 @@ public class PomodoroCardController implements DashboardCard {
     private void startOrPause() {
         if (timeline.getStatus() == Animation.Status.RUNNING) {
             timeline.pause();
+            liquid.setRunning(false);
             startButton.setText("Resume");
             return;
         }
@@ -76,6 +80,7 @@ public class PomodoroCardController implements DashboardCard {
             currentSessionId = pomodoroModel.startSession(userId, LocalDateTime.now().format(FORMATTER));
         }
         timeline.play();
+        liquid.setRunning(true);
         startButton.setText("Pause");
     }
 
@@ -85,9 +90,22 @@ public class PomodoroCardController implements DashboardCard {
         endSession(false);
         pomodoroTimer.setMinuteLength(focusButton.isSelected() ? prefs.getFocusTime(userId) : prefs.getBreakTime(userId));
         pomodoroTimer.reset();
-        timer.setText(pomodoroTimer.getCurrentTime());
+        liquid.setRunning(false);
+        showTime();
         startButton.setText("Start");
         timeFocused.setText(focusedToday(pomodoroModel.getTodayTotalDuration(userId)));
+    }
+
+    private void showTime() {
+        String time = pomodoroTimer.getCurrentTime();
+        while (digits.getChildren().size() < time.length()) digits.getChildren().add(new Label());
+        digits.getChildren().remove(time.length(), digits.getChildren().size());
+        for (int i = 0; i < time.length(); i++) { // a label each, so the time does not shift as it changes
+            Label character = (Label) digits.getChildren().get(i);
+            character.setText(time.substring(i, i + 1));
+            character.getStyleClass().setAll("label", time.charAt(i) == ':' ? "timer-colon" : "timer-digit");
+        }
+        liquid.setLevel(pomodoroTimer.getProgress());
     }
 
     private void endSession(boolean completed) {
@@ -100,8 +118,7 @@ public class PomodoroCardController implements DashboardCard {
     private static String focusedToday(int seconds) {
         int minutes = seconds / 60;
         if (minutes == 0) return "No focus time yet today";
-        if (minutes < 60) return minutes + " min focused today";
-        return minutes / 60 + " h " + minutes % 60 + " min focused today";
+        return "Today's focus: " + (minutes < 60 ? "" : minutes / 60 + " h ") + minutes % 60 + " min";
     }
 
     /**
@@ -131,6 +148,7 @@ public class PomodoroCardController implements DashboardCard {
     @Override
     public void close() {
         timeline.stop();
+        liquid.settle();
         endSession(false);
     }
 

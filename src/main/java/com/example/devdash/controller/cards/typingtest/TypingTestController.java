@@ -5,12 +5,16 @@ import com.example.devdash.model.auth.PreferencesModel;
 import com.example.devdash.model.typingtest.TypingTest;
 import com.example.devdash.model.typingtest.TypingTestModel;
 import com.example.devdash.model.typingtest.Word;
+import javafx.animation.Animation;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
 import javafx.fxml.FXML;
 import javafx.scene.control.Label;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
 import javafx.scene.text.TextFlow;
+import javafx.util.Duration;
 
 import java.time.format.DateTimeFormatter;
 
@@ -27,9 +31,13 @@ public class TypingTestController implements TypingTestPaneController {
     @FXML private VBox rootNode;
     @FXML private TestOptions options;
     @FXML private TextFlow textFlow;
+    @FXML private Label time;
+    @FXML private Label speed;
+    @FXML private Label accuracy;
     @FXML private Label status;
     @FXML private Label streakLabel;
 
+    private final Timeline clock = new Timeline(new KeyFrame(Duration.millis(100), e -> showNumbers()));
     private final TypingTest test = new TypingTest();
     private final TypingTestModel model = new TypingTestModel();
     private final PreferencesModel prefs = PreferencesModel.getInstance();
@@ -47,6 +55,7 @@ public class TypingTestController implements TypingTestPaneController {
         model.updateStreak(userId, false);
         showStreak();
 
+        clock.setCycleCount(Animation.INDEFINITE);
         rootNode.focusedProperty().addListener((obs, old, focused) -> updateDisplay());
         rootNode.setOnMouseClicked(event -> rootNode.requestFocus());
         rootNode.setOnKeyPressed(event -> {
@@ -60,6 +69,7 @@ public class TypingTestController implements TypingTestPaneController {
 
             test.typeChar(character.charAt(0));
             if (test.isFinished()) save();
+            else if (test.getStartTime() != null) clock.play();
             updateDisplay();
         });
     }
@@ -88,6 +98,7 @@ public class TypingTestController implements TypingTestPaneController {
             if (w < words.length - 1) addLetter(' ', "untyped", active && w == current && typed.length() >= target.length());
         }
         status.setText(statusText());
+        showNumbers();
     }
 
     private void addLetter(char letter, String style, boolean isNext) {
@@ -98,15 +109,23 @@ public class TypingTestController implements TypingTestPaneController {
     }
 
     private String statusText() {
-        if (test.isFinished()) {
-            return String.format("%.0f wpm, %.0f%% of words right, %.1f seconds. Press Esc for another.",
-                    test.getWPM(), test.getAccuracyPercent(), test.getElapsedSeconds());
-        }
-        if (!rootNode.isFocused()) return "Click the text to type.";
-        return test.getStartTime() == null ? "Start typing." : "Press Esc to start again.";
+        if (test.isFinished()) return "Finished! Press Esc to try again";
+        if (!rootNode.isFocused()) return "Click here to start typing";
+        return test.getStartTime() == null ? "Start typing..." : "Esc starts again";
+    }
+
+    /**
+     * Shows the time and speed so far. Accuracy needs the whole test.
+     */
+    private void showNumbers() {
+        boolean started = test.getStartTime() != null;
+        time.setText(started ? String.format("Time: %.1f s", test.getElapsedSeconds()) : "Time:");
+        speed.setText(started ? String.format("WPM: %.0f", test.getWPM()) : "WPM:");
+        accuracy.setText(test.isFinished() ? String.format("Accuracy: %.0f%%", test.getAccuracyPercent()) : "Accuracy:");
     }
 
     private void save() {
+        clock.stop();
         model.addSession(userId, test.getWords().length, test.hasPunctuation(), test.getStartTime().format(FORMATTER),
                 test.getEndTime().format(FORMATTER), test.getWPM(), test.getAccuracyPercent());
         model.updateStreak(userId, true);
@@ -115,16 +134,24 @@ public class TypingTestController implements TypingTestPaneController {
 
     private void showStreak() {
         int streak = model.getUserStreak(userId);
-        streakLabel.setText(streak == 0 ? "" : streak + " day streak");
+        streakLabel.setVisible(streak > 0);
+        streakLabel.setText(String.valueOf(streak));
     }
 
+    @FXML
     private void restart() {
         resetPane();
         rootNode.requestFocus();
     }
 
     @Override
+    public void close() {
+        clock.stop();
+    }
+
+    @Override
     public void resetPane() {
+        clock.stop();
         test.reset(options.getLength(), options.hasPunctuation());
         updateDisplay();
     }

@@ -1,24 +1,28 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import com.example.devdash.helper.ui.LiquidFill?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<VBox fx:id="rootNode" styleClass="panel" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.devdash.controller.cards.pomodoro.PomodoroCardController">
+<StackPane fx:id="rootNode" styleClass="dashboard-card" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.devdash.controller.cards.pomodoro.PomodoroCardController">
     <fx:define>
         <ToggleGroup fx:id="mode"/>
     </fx:define>
-    <HBox alignment="CENTER_LEFT" styleClass="toolbar">
-        <ToggleButton fx:id="focusButton" selected="true" styleClass="tab-button" text="Focus" toggleGroup="$mode"/>
-        <ToggleButton fx:id="breakButton" styleClass="tab-button" text="Break" toggleGroup="$mode"/>
-        <Region HBox.hgrow="ALWAYS"/>
-        <Button onAction="#changeTime" styleClass="quiet" text="Change lengths"/>
-    </HBox>
-    <VBox alignment="CENTER" styleClass="timer-pane" VBox.vgrow="ALWAYS">
-        <Label fx:id="timer" styleClass="timer"/>
-        <HBox alignment="CENTER" spacing="8">
-            <Button fx:id="startButton" minWidth="84" onAction="#startOrPause" text="Start"/>
-            <Button onAction="#reset" styleClass="quiet" text="Reset"/>
+    <LiquidFill fx:id="liquid"/>
+    <VBox styleClass="card-body">
+        <HBox>
+            <ToggleButton fx:id="focusButton" maxWidth="Infinity" selected="true" styleClass="half" text="Focus" toggleGroup="$mode" HBox.hgrow="ALWAYS"/>
+            <ToggleButton fx:id="breakButton" maxWidth="Infinity" styleClass="half" text="Break" toggleGroup="$mode" HBox.hgrow="ALWAYS"/>
         </HBox>
-        <Label fx:id="timeFocused" styleClass="dim"/>
+        <VBox alignment="CENTER" styleClass="timer-pane" VBox.vgrow="ALWAYS">
+            <HBox fx:id="digits" alignment="CENTER"/>
+            <HBox alignment="CENTER" spacing="6">
+                <Button accessibleText="Reset" onAction="#reset" styleClass="quiet"><graphic><FontIcon iconLiteral="fas-redo"/></graphic><tooltip><Tooltip text="Reset"/></tooltip></Button>
+                <Button fx:id="startButton" minWidth="90" onAction="#startOrPause" text="Start"/>
+                <Button accessibleText="Change lengths" onAction="#changeTime" styleClass="quiet"><graphic><FontIcon iconLiteral="fas-cog"/></graphic><tooltip><Tooltip text="Change lengths"/></tooltip></Button>
+            </HBox>
+            <Label fx:id="timeFocused"/>
+        </VBox>
     </VBox>
-</VBox>
+</StackPane>

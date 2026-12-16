@@ -11,9 +11,8 @@ import javafx.scene.input.Dragboard;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.TransferMode;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
-import javafx.scene.text.Text;
-import javafx.scene.text.TextFlow;
 import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.time.LocalDate;
@@ -51,12 +50,15 @@ public class TaskNodeFactory {
         description.setWrapText(true);
         description.setMinHeight(Label.USE_PREF_SIZE);
 
-        VBox text = new VBox(description, createDetails(task));
-        text.getStyleClass().add("task-text");
-        HBox.setHgrow(text, javafx.scene.layout.Priority.ALWAYS);
+        HBox top = new HBox(createTag(task), createSpacer(), createMenu(task));
+        top.getStyleClass().add("task-top");
 
-        HBox row = new HBox(text, createMenu(task));
+        VBox row = new VBox(top, description);
+        if (task.getDueDate() != null) row.getChildren().add(createDueDate(task));
+        String updated = task.getFormattedUpdatedAt();
+        if (!updated.isEmpty()) Tooltip.install(row, new Tooltip(updated));
         row.getStyleClass().add("task");
+        if (isDone(task)) row.getStyleClass().add("done");
         row.setUserData(task.getId());
         row.setFocusTraversable(true);
         row.setOnMouseClicked(event -> {
@@ -78,25 +80,33 @@ public class TaskNodeFactory {
         return row;
     }
 
-    private Node createDetails(Task task) {
+    private static Label createTag(Task task) {
         Priority priority = Priority.getPriority(task.getPriority());
-        TextFlow details = new TextFlow(part(priority.getLabel(), priority == Priority.HIGH ? "important" : "dim"));
-
-        LocalDate due = task.getDueDate();
-        if (due != null) {
-            boolean overdue = due.isBefore(LocalDate.now()) && TaskStatus.of(task.getStatus()) != TaskStatus.DONE;
-            details.getChildren().add(part(", ", "dim"));
-            details.getChildren().add(part((overdue ? "overdue " : "due ") + due.format(DAY), overdue ? "important" : "dim"));
-        }
-        String updated = task.getFormattedUpdatedAt();
-        if (!updated.isEmpty()) Tooltip.install(details, new Tooltip(updated));
-        return details;
+        Label tag = new Label(priority.getLabel());
+        tag.getStyleClass().addAll("task-priority", "priority-" + priority.name().toLowerCase());
+        return tag;
     }
 
-    private static Text part(String content, String styleClass) {
-        Text text = new Text(content);
-        text.getStyleClass().addAll("small", styleClass);
-        return text;
+    private static Node createSpacer() {
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, javafx.scene.layout.Priority.ALWAYS);
+        return spacer;
+    }
+
+    private static Label createDueDate(Task task) {
+        LocalDate due = task.getDueDate();
+        Label label = new Label("Due " + due.format(DAY));
+        label.getStyleClass().add("small");
+        if (due.isBefore(LocalDate.now()) && !isDone(task)) {
+            label.setText("Overdue, " + due.format(DAY));
+            label.setGraphic(new FontIcon("fas-exclamation-triangle"));
+            label.getStyleClass().add("important");
+        }
+        return label;
+    }
+
+    private static boolean isDone(Task task) {
+        return TaskStatus.of(task.getStatus()) == TaskStatus.DONE;
     }
 
     private Button createMenu(Task task) {
@@ -106,7 +116,7 @@ public class TaskNodeFactory {
         delete.setOnAction(e -> actions.delete(task));
         ContextMenu menu = new ContextMenu(edit, delete);
 
-        Button button = new Button(null, new FontIcon("fas-ellipsis-h"));
+        Button button = new Button(null, new FontIcon("fas-ellipsis-v"));
         button.getStyleClass().add("quiet");
         button.setFocusTraversable(false); // Enter and Delete on the task do the same
         button.setOnAction(e -> menu.show(button, Side.BOTTOM, 0, 0));

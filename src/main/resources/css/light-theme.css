@@ -1,17 +1,25 @@
 /* Colours only. Everything else is in style.css. */
 .root {
-    -bg: #f2f2f2;
+    -desk: #f5f4f4;
+    -card: #e5e2e2;
+    -selected: #d6d2d2;
+    -column: #f1f0f0;
+    -task: #dedbdb;
     -field: #ffffff;
-    -hover: #e4e4e4;
-    -line: #d2d2d2;
-    -text: #1f1f1f;
-    -dim: #636363;
-    -accent: #1a7f37;
-    -on-accent: #ffffff;
-    -important: #b3261e;
-    -heat-0: #e0e0e0;
-    -heat-1: #a9dcb3;
-    -heat-2: #5fbb76;
-    -heat-3: #2c9448;
-    -heat-4: #17602a;
+    -border: #cac6c6;
+    -hover: #ece9e9;
+    -text: #1e293b;
+    -dim: #56585f;
+    -important: #a3271c;
+    -link: #1e293b;
+    -thumb: #b3afaf;
+    -fill: #cfdccb;
+    -low: #4cc07a;
+    -medium: #f4c92f;
+    -high: #f2705f;
+    -heat-0: #f3f3f4;
+    -heat-1: #9be9a8;
+    -heat-2: #40c463;
+    -heat-3: #30a14e;
+    -heat-4: #216e39;
 }

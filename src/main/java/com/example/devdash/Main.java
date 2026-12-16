@@ -20,6 +20,9 @@ import java.util.Objects;
  * @version 04/08/2025
  */
 public class Main extends Application {
+    private static final String[] FONTS = {
+            "Poppins-Light", "Poppins-Regular", "Poppins-Medium"};
+
     private static Scene scene;
     private static Object controller;
 
@@ -43,8 +46,10 @@ public class Main extends Application {
      * Creates the scene with the login page in it.
      */
     static Scene createScene(double width, double height) throws IOException {
-        try (InputStream font = Main.class.getResourceAsStream("/fonts/JetBrainsMono-Regular.ttf")) {
-            Font.loadFont(font, 12);
+        for (String name : FONTS) {
+            try (InputStream font = Main.class.getResourceAsStream("/fonts/" + name + ".ttf")) {
+                Font.loadFont(font, 12);
+            }
         }
         FXMLUtils loaded = FXMLUtils.loadFXML("main/LoginPage");
         controller = loaded.getController();

@@ -79,6 +79,13 @@ public class PomodoroTimer {
         return (minuteLength - minute) * SECONDS_IN_MINUTE - second;
     }
 
+    /**
+     * @return How much of the session has gone, from 0 to 1
+     */
+    public double getProgress() {
+        return getElapsedSeconds() / (double) (minuteLength * SECONDS_IN_MINUTE);
+    }
+
     public void setMinuteLength(int minutes) {
         this.minuteLength = minutes;
     }

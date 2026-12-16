@@ -14,6 +14,7 @@ import javafx.scene.input.KeyCombination;
 import javafx.scene.input.TransferMode;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 import java.time.format.DateTimeFormatter;
@@ -48,13 +49,13 @@ public class ToDoCardController implements DashboardCard, TaskNodeFactory.Action
     private final SprintModel sprintModel = new SprintModel();
     private final TaskNodeFactory taskNodeFactory = new TaskNodeFactory(this);
     private final Map<TaskStatus, Column> columns = new EnumMap<>(TaskStatus.class);
-    private final Label noSprint = new Label("Choose a sprint, or create one, to see its board here.");
+    private final Label noSprint = new Label("Choose a sprint, or add one, to see its board here.");
 
     @FXML
     public void initialize() {
         for (TaskStatus status : TaskStatus.values()) columns.put(status, createColumn(status));
         noSprint.setWrapText(true);
-        noSprint.getStyleClass().addAll("dim", "empty", "divided");
+        noSprint.getStyleClass().add("no-sprint");
         noSprint.setMaxHeight(Double.MAX_VALUE);
         noSprint.setPrefWidth(200);
         noSprint.setMaxWidth(Double.MAX_VALUE);
@@ -75,14 +76,21 @@ public class ToDoCardController implements DashboardCard, TaskNodeFactory.Action
         Label heading = new Label();
         heading.getStyleClass().add("column-heading");
         VBox list = new VBox();
+        list.getStyleClass().add("column-list");
         ScrollPane scroll = new ScrollPane(list);
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         VBox.setVgrow(scroll, Priority.ALWAYS);
 
         VBox root = new VBox(heading, scroll);
+        if (status == TaskStatus.BACKLOG) {
+            Button add = new Button("+ Add a card");
+            add.getStyleClass().add("quiet");
+            add.setTooltip(new Tooltip("Ctrl+N"));
+            add.setOnAction(e -> addTask());
+            root.getChildren().add(add);
+        }
         root.getStyleClass().add("column");
-        if (status != TaskStatus.BACKLOG) root.getStyleClass().add("divided");
         root.setMinWidth(0);
         root.setPrefWidth(100);
         HBox.setHgrow(root, Priority.ALWAYS);
@@ -131,6 +139,7 @@ public class ToDoCardController implements DashboardCard, TaskNodeFactory.Action
         if (hasSprint) {
             taskModel.getTasksForSprint(sprint.getId()).forEach(task -> show(task, TaskStatus.of(task.getStatus())));
             for (TaskStatus status : TaskStatus.values()) {
+                if (status == TaskStatus.TODO) board.getChildren().add(divider());
                 if (status != TaskStatus.BACKLOG) board.getChildren().add(columns.get(status).root());
             }
         } else {
@@ -141,11 +150,25 @@ public class ToDoCardController implements DashboardCard, TaskNodeFactory.Action
             int count = column.list().getChildren().size();
             column.heading().setText(count == 0 ? status.toString() : status + " (" + count + ")");
             if (count > 0) return;
-            Label empty = new Label(status == TaskStatus.BACKLOG ? "Nothing waiting. Press Ctrl+N to add a task." : "No tasks");
+            Label empty = new Label(status == TaskStatus.BACKLOG ? "Nothing waiting." : emptyText(status));
             empty.setWrapText(true);
             empty.getStyleClass().addAll("dim", "column-empty");
             column.list().getChildren().add(empty);
         });
+    }
+
+    private static Node divider() {
+        Region line = new Region();
+        line.getStyleClass().add("board-divider");
+        return line;
+    }
+
+    private static String emptyText(TaskStatus status) {
+        return switch (status) {
+            case TODO -> "Drag something here to line it up.";
+            case IN_PROGRESS -> "Nothing under way.";
+            default -> "Finished tasks land here.";
+        };
     }
 
     private void show(Task task, TaskStatus status) {

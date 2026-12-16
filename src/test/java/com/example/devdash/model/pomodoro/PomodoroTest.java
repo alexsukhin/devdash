@@ -19,6 +19,7 @@ class PomodoroTest {
         timer.oneSecondPassed();
         assertEquals("00:59", timer.getCurrentTime());
         assertEquals(1, timer.getElapsedSeconds());
+        assertEquals(1 / 60.0, timer.getProgress(), 1e-9);
         for (int i = 0; i < 100; i++) timer.oneSecondPassed();
         assertTrue(timer.isFinished());
         assertEquals("00:00", timer.getCurrentTime());

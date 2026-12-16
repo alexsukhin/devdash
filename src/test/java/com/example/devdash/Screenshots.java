@@ -2,9 +2,11 @@ package com.example.devdash;
 
 import com.example.devdash.controller.DashboardController;
 import com.example.devdash.controller.cards.github.GitHubSample;
+import com.example.devdash.controller.cards.pomodoro.PomodoroCardController;
 import com.example.devdash.helper.data.Session;
 import com.example.devdash.helper.data.SqliteConnection;
 import com.example.devdash.helper.data.TestDatabase;
+import com.example.devdash.helper.ui.LiquidFill;
 import com.example.devdash.model.auth.LoginModel;
 import javafx.application.Platform;
 import javafx.scene.Node;
@@ -72,12 +74,13 @@ class Screenshots {
         addSampleData(SqliteConnection.getConnection());
         Main.setRoot("main/Dashboard");
         GitHubSample.fill(dashboard());
+        runTimer(9 * 60);
         save("dashboard-light");
-        press("Dark theme");
+        press("Switch to the dark theme");
         save("dashboard-dark");
         press("Progress");
         save("progress-dark");
-        press("Light theme");
+        press("Switch to the light theme");
         save("progress-light");
         press("Leaderboard");
         save("leaderboard-light");
@@ -97,9 +100,22 @@ class Screenshots {
         return (DashboardController) field.get(null);
     }
 
+    /** Moves the timer on without waiting, then types part of a word. */
+    private void runTimer(int seconds) throws Exception {
+        var field = DashboardController.class.getDeclaredField("cards");
+        field.setAccessible(true);
+        for (Object card : (java.util.List<?>) field.get(dashboard())) {
+            if (!(card instanceof PomodoroCardController)) continue;
+            var tick = PomodoroCardController.class.getDeclaredMethod("tick");
+            tick.setAccessible(true);
+            for (int i = 0; i < seconds; i++) tick.invoke(card);
+        }
+        ((LiquidFill) scene.lookup("#liquid")).settle();
+    }
+
     private void press(String text) {
         for (Node node : scene.getRoot().lookupAll("*")) {
-            if (node instanceof ButtonBase button && text.equals(button.getText())) button.fire();
+            if (node instanceof ButtonBase button && (text.equals(button.getText()) || text.equals(button.getAccessibleText()))) button.fire();
         }
     }
 

@@ -39,7 +39,10 @@ public class TypingTestCardController implements DashboardCard {
 
         tabs.selectedToggleProperty().addListener((obs, old, selected) -> {
             if (selected == null) tabs.selectToggle(old);
-            else if (old != null) show((ToggleButton) selected);
+            else if (old != null) {
+                close();
+                show((ToggleButton) selected);
+            }
         });
         show(testTab);
     }
@@ -48,6 +51,11 @@ public class TypingTestCardController implements DashboardCard {
         FXMLUtils pane = panes.get(tab);
         contentPane.getChildren().setAll(pane.getRoot());
         ((TypingTestPaneController) pane.getController()).resetPane();
+    }
+
+    @Override
+    public void close() {
+        panes.values().forEach(pane -> ((TypingTestPaneController) pane.getController()).close());
     }
 
     @Override

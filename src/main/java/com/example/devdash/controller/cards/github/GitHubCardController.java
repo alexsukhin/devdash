@@ -52,7 +52,7 @@ public class GitHubCardController implements DashboardCard {
     @FXML private DatePicker endDate;
     @FXML private VBox commitList;
     @FXML private Label yearSummary;
-    @FXML private HBox yearButtons;
+    @FXML private VBox yearButtons;
     @FXML private GridPane heatmapGrid;
 
     private final User user = Session.getInstance().getUser();
@@ -74,12 +74,13 @@ public class GitHubCardController implements DashboardCard {
         int thisYear = LocalDate.now().getYear();
         for (int year = thisYear; year > thisYear - YEARS; year--) {
             ToggleButton button = new ToggleButton(String.valueOf(year));
-            button.getStyleClass().add("option");
+            button.getStyleClass().add("year-button");
             button.setUserData(year);
             button.setToggleGroup(years);
             yearButtons.getChildren().add(button);
         }
         years.selectToggle(years.getToggles().get(0));
+        showYear();
         years.selectedToggleProperty().addListener((obs, old, selected) -> {
             if (selected == null) years.selectToggle(old);
             else showYear();
@@ -91,9 +92,13 @@ public class GitHubCardController implements DashboardCard {
     }
 
     private void showUnlinked() {
-        account.setText("");
-        linkButton.setVisible(false);
-        showMessage("Link a GitHub account to see your commits here.", "Link account", this::askForToken);
+        account.setText("Status: not linked");
+        yearSummary.setVisible(false);
+        history = new CommitHistory(List.of(), 0);
+        showYear();
+        linkButton.setText("[Link GitHub]");
+        linkButton.setOnAction(e -> askForToken());
+        showMessage("Link GitHub to list your latest commits here and fill in the year below.", null, () -> { });
     }
 
     private void showMessage(String text, String action, Runnable onAction) {
@@ -149,14 +154,15 @@ public class GitHubCardController implements DashboardCard {
     }
 
     void showAccount(String username, List<String> repositoryNames) {
-        account.setText(username);
-        linkButton.setVisible(true);
+        account.setText("Linked as " + username);
+        yearSummary.setVisible(true);
+        linkButton.setText("[Unlink GitHub]");
+        linkButton.setOnAction(e -> unlink());
         repository.getItems().setAll(ALL_REPOSITORIES);
         repository.getItems().addAll(repositoryNames);
         repository.setValue(ALL_REPOSITORIES);
     }
 
-    @FXML
     private void unlink() {
         latestRequest++;
         LoginModel.getInstance().setGitHubAccessToken(null, user.getID());
