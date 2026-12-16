@@ -1,39 +1,54 @@
 # DevDash
 
-DevDash is a personal developer dashboard built over the summer to help track productivity, manage tasks, and improve coding workflow. It combines typing tests, a to-do list with sprint management, a Pomodoro timer, and GitHub commit visualization all in one place.
+A desktop dashboard for a working day: tasks and sprints, a focus timer, a typing test, and recent GitHub commits. Built with Java, JavaFX and SQLite.
 
-## Tech Stack
+![Tasks, timer, typing test and GitHub commits in the light theme](docs/dashboard-light.png)
 
-- **Java**  
-- **JavaFX**  
-- **SQLite**
+There is also a [dark theme](docs/dashboard-dark.png). The screenshots use made-up data. A [video of the first version](https://www.youtube.com/watch?v=IDvA0TmgDBk) is on YouTube.
 
-## Project Structure
+## Run it
+
+You need JDK 21 or newer, with `JAVA_HOME` pointing at it. Maven downloads itself the first time.
 
 ```
-├── src
-└── main
-    └── java
-        ├── controller
-        ├── helper
-        └── model
-    └── resources
+.\mvnw.cmd javafx:run    Windows
+./mvnw javafx:run        macOS and Linux
 ```
 
-- **Controller**: Handles JavaFX UI events and component logic.  
-- **Helper**: Contains reusable utilities for database access, session handling, and UI helpers
-- **Model**: Database models representing entities
-- **Resources**: FXML files, CSS, and assets
+Run the tests with `.\mvnw.cmd test`.
 
-## Demo Video
+The database is created on first run:
 
-Check out the demo of DevDash on YouTube:
+- Windows: `%APPDATA%\DevDash\database.db`
+- macOS: `~/Library/Application Support/DevDash/database.db`
+- Linux: `~/.local/share/DevDash/database.db`
 
-[Watch the demo on YouTube](https://www.youtube.com/watch?v=IDvA0TmgDBk)
+## Keys
 
-> Click the link to watch the full video on YouTube.
+| Key | What it does |
+| --- | --- |
+| Ctrl+N | New task |
+| Enter, Delete | Edit or delete the selected task |
+| Ctrl+Left, Ctrl+Right | Move the selected task between columns |
+| Esc | New typing test, while the text is selected |
 
-## Author
+## Decisions
 
-**Alexander Sukhin**  
-Summer 2025 – personal project
+- **SQLite, no server.** Everything stays in one file on the computer, and the app works offline apart from the GitHub panel.
+- **Passwords** are hashed with PBKDF2 and a random salt. Accounts from the first version, which stored the password itself, are upgraded the next time they log in.
+- **Accounts keep people's boards apart; they do not protect the file.** The GitHub token is stored unencrypted in the database, so use one with read-only access.
+- **GitHub requests run on a background thread.** An answer that arrives after the filters have changed is ignored. At most 5,000 commits are read.
+- **Focus time** counts only while the timer is running, so pauses are left out.
+- **The typing trend** leaves out results more than 1.5 interquartile ranges from the middle half, so one interrupted test does not bend the line.
+
+## Code
+
+- `model` has the logic and database access, with no JavaFX, so the tests need no window.
+- `controller` connects the models to the layouts in `resources/.../fxml`.
+- `helper` has the database connection, session, themes and dialogs.
+
+To draw the screenshots without opening a window, run `.\mvnw.cmd test "-Dtest=Screenshots" "-Ddevdash.shots=target/shots"`.
+
+JetBrains Mono is included under the [SIL Open Font License](src/main/resources/fonts/JetBrainsMono-OFL.txt).
+
+Made by Alexander Sukhin, summer 2025.
